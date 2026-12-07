@@ -1,0 +1,52 @@
+plugins {
+	id 'java'
+	alias(libs.plugins.spring.boot)
+	alias(libs.plugins.spring.dependency.management)
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	// 웹 (Spring Boot 4: starter-web → starter-webmvc)
+	implementation libs.spring.boot.starter.webmvc
+	implementation libs.spring.boot.starter.thymeleaf
+	implementation libs.thymeleaf.extras.springsecurity6
+	implementation libs.spring.boot.starter.security
+	implementation libs.spring.boot.starter.validation
+	implementation libs.spring.boot.starter.actuator
+	implementation libs.spring.boot.starter.data.jpa
+
+	// H2 콘솔: Boot 4에서는 H2 드라이버만으로는 /h2-console이 동작하지 않는다
+	implementation libs.spring.boot.h2console
+	runtimeOnly libs.h2
+
+	developmentOnly libs.spring.boot.devtools
+
+	compileOnly libs.lombok
+	annotationProcessor libs.lombok
+
+	testImplementation libs.test.actuator
+	testImplementation libs.test.data.jpa
+	testImplementation libs.test.security
+	testImplementation libs.test.thymeleaf
+	testImplementation libs.test.validation
+	testImplementation libs.test.webmvc
+	testCompileOnly libs.lombok
+	testAnnotationProcessor libs.lombok
+	testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

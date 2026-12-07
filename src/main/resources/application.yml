@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: weather-alert
+  # 기본 프로파일은 local. 배포 시에는 SPRING_PROFILES_ACTIVE=prod 로 바꾼다.
+  profiles:
+    default: local
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+---
+# ===== local: H2 파일 모드 (재시작해도 데이터 유지), H2 콘솔 =====
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:file:./data/weather-alert;MODE=MySQL
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+
+---
+# ===== 기상청 API 설정 (시크릿은 환경변수로만 주입) =====
+kma:
+  service-key: ${KMA_SERVICE_KEY:}
