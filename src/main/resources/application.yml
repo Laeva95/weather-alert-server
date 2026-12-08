@@ -39,6 +39,10 @@ spring:
 logging:
   level:
     org.hibernate.SQL: debug
+  # 로컬 개발용 간단한 콘솔 로그: 날짜/시간, PID, 앱 이름 생략 (레벨, 스레드, 로거, 메시지만)
+  # 운영(prod)에서는 기본 패턴(시각 포함)을 쓴다.
+  pattern:
+    console: "%clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
 
 ---
 # ===== 기상청 API 설정 (시크릿은 환경변수로만 주입) =====
