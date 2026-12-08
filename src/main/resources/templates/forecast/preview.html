@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('날씨 미리보기')}"></head>
+<body class="d-flex flex-column min-vh-100 bg-light">
+
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container py-4 flex-grow-1">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <h1 class="h4 mb-3">날씨 미리보기</h1>
+
+            <!-- 지역 선택: 고르면 바로 조회 (JS가 꺼져 있어도 버튼으로 동작) -->
+            <form method="get" action="/forecast" class="mb-4">
+                <label for="regionId" class="form-label small text-secondary">지역</label>
+                <div class="input-group">
+                    <select id="regionId" name="regionId" class="form-select" onchange="this.form.submit()">
+                        <option value="" th:selected="${selectedRegionId == null}">지역을 선택하세요</option>
+                        <option th:each="region : ${regions}"
+                                th:value="${region.id}"
+                                th:text="${region.fullName}"
+                                th:selected="${region.id == selectedRegionId}">서울특별시 종로구</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">보기</button>
+                </div>
+            </form>
+
+            <div th:if="${errorMessage}" class="alert alert-warning" role="alert" th:text="${errorMessage}">
+                날씨 정보를 일시적으로 가져올 수 없습니다.
+            </div>
+
+            <th:block th:if="${forecast}" th:with="f=${forecast}">
+                <!-- 오늘 요약 -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3">
+                            <h2 class="h5 mb-1" th:text="${f.regionName}">서울특별시 종로구</h2>
+                            <small class="text-muted">
+                                <span th:text="${#temporals.format(f.date, 'M월 d일')}">12월 8일</span> ·
+                                <span th:text="${#temporals.format(f.baseDateTime, 'HH:mm')} + ' 발표'">05:00 발표</span>
+                            </small>
+                        </div>
+                        <div class="row g-2 text-center">
+                            <div class="col-6 col-md-3">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="small text-secondary">최저</div>
+                                    <div class="fs-4 fw-semibold text-primary"
+                                         th:text="${f.minTemperature != null} ? ${f.minTemperature} + '℃' : '-'">-3.0℃</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="small text-secondary">최고</div>
+                                    <div class="fs-4 fw-semibold text-danger"
+                                         th:text="${f.maxTemperature != null} ? ${f.maxTemperature} + '℃' : '-'">6.0℃</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="small text-secondary">최대 강수확률</div>
+                                    <div class="fs-4 fw-semibold"
+                                         th:text="${f.maxPrecipitationProbability != null} ? ${f.maxPrecipitationProbability} + '%' : '-'">70%</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="small text-secondary">하늘 / 강수</div>
+                                    <div class="fs-5 fw-semibold">
+                                        <span th:text="${f.sky.label}">흐림</span>
+                                        <span th:if="${f.precipitationType.hasPrecipitation()}"
+                                              class="badge text-bg-info ms-1" th:text="${f.precipitationType.label}">비</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 시간대별: 휴대폰에서는 표를 가로로 스크롤 -->
+                <h2 class="h6 text-secondary">시간대별 예보</h2>
+                <div class="table-responsive bg-white rounded shadow-sm">
+                    <table class="table table-sm table-hover align-middle mb-0 text-center text-nowrap">
+                        <thead class="table-light">
+                        <tr>
+                            <th>시각</th><th>하늘</th><th>기온</th><th>강수확률</th>
+                            <th>강수형태</th><th>강수량</th><th>습도</th><th>풍속</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="h : ${f.hourly}">
+                            <td th:text="${#temporals.format(h.time, 'HH:mm')}">06:00</td>
+                            <td th:text="${h.sky.label}">맑음</td>
+                            <td th:text="${h.temperature != null} ? ${h.temperature} + '℃' : '-'">-2.0℃</td>
+                            <td th:text="${h.precipitationProbability != null} ? ${h.precipitationProbability} + '%' : '-'">0%</td>
+                            <td th:text="${h.precipitationType.label}">없음</td>
+                            <td th:text="${h.precipitation} ?: '-'">강수없음</td>
+                            <td th:text="${h.humidity != null} ? ${h.humidity} + '%' : '-'">70%</td>
+                            <td th:text="${h.windSpeed != null} ? ${h.windSpeed} + 'm/s' : '-'">1.5m/s</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p class="small text-muted mt-2 mb-0">자료: 기상청 단기예보 조회서비스</p>
+            </th:block>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+package com.example.weatheralert.forecast.web;
+
+import com.example.weatheralert.forecast.service.ForecastService;
+import com.example.weatheralert.global.error.BusinessException;
+import com.example.weatheralert.region.service.RegionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+/** 날씨 미리보기 화면: 지역을 고르면 오늘 날씨 요약을 보여준다. */
+@Controller
+@RequiredArgsConstructor
+public class ForecastPreviewController {
+
+	private final RegionService regionService;
+	private final ForecastService forecastService;
+
+	@GetMapping("/forecast")
+	public String preview(@RequestParam(required = false) Long regionId, Model model) {
+		model.addAttribute("regions", regionService.findAll());
+		model.addAttribute("selectedRegionId", regionId);
+		if (regionId != null) {
+			try {
+				model.addAttribute("forecast", forecastService.getTodayForecast(regionId));
+			} catch (BusinessException e) {
+				// 화면에서는 에러 페이지 대신 안내 문구로 보여준다
+				model.addAttribute("errorMessage", e.getDetail());
+			}
+		}
+		return "forecast/preview";
+	}
+}

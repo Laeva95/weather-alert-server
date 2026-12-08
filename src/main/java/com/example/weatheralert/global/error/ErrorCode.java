@@ -1,0 +1,43 @@
+package com.example.weatheralert.global.error;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+
+/**
+ * API 에러 코드. ProblemDetail의 code 필드로 내려가며, 앱은 이 값으로 분기한다.
+ * message는 사용자에게 그대로 보여줘도 되는 문장으로 쓴다.
+ */
+@Getter
+public enum ErrorCode {
+
+	// 공통
+	INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
+
+	// 지역
+	REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
+
+	// 예보
+	FORECAST_NOT_AVAILABLE(HttpStatus.NOT_FOUND, "해당 날짜의 예보가 아직 없습니다."),
+	WEATHER_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "날씨 정보를 일시적으로 가져올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	ErrorCode(HttpStatus status, String message) {
+		this.status = status;
+		this.message = message;
+	}
+
+	/** 스프링 MVC 기본 예외(파라미터 누락 등)를 HTTP 상태로 대표 코드에 매핑 */
+	public static ErrorCode fromStatus(HttpStatusCode status) {
+		return switch (status.value()) {
+			case 404 -> NOT_FOUND;
+			case 405 -> METHOD_NOT_ALLOWED;
+			default -> status.is5xxServerError() ? INTERNAL_ERROR : INVALID_INPUT;
+		};
+	}
+}

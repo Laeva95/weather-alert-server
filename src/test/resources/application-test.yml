@@ -7,3 +7,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+kma:
+  # 테스트에서는 재시도 대기를 짧게
+  retry-delay-millis: 10

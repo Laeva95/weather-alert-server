@@ -27,6 +27,10 @@ dependencies {
 	implementation libs.spring.boot.starter.actuator
 	implementation libs.spring.boot.starter.data.jpa
 
+	// 캐시: @Cacheable 추상화 + Caffeine(로컬 메모리 캐시, TTL 지원)
+	implementation libs.spring.boot.starter.cache
+	implementation libs.caffeine
+
 	// H2 콘솔: Boot 4에서는 H2 드라이버만으로는 /h2-console이 동작하지 않는다
 	implementation libs.spring.boot.h2console
 	runtimeOnly libs.h2
@@ -42,6 +46,7 @@ dependencies {
 	testImplementation libs.test.thymeleaf
 	testImplementation libs.test.validation
 	testImplementation libs.test.webmvc
+	testImplementation libs.test.cache
 	testCompileOnly libs.lombok
 	testAnnotationProcessor libs.lombok
 	testRuntimeOnly libs.junit.platform.launcher

@@ -19,6 +19,8 @@ spring-boot-starter-security = { module = "org.springframework.boot:spring-boot-
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-h2console = { module = "org.springframework.boot:spring-boot-h2console" }
+spring-boot-starter-cache = { module = "org.springframework.boot:spring-boot-starter-cache" }
+caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
 spring-boot-devtools = { module = "org.springframework.boot:spring-boot-devtools" }
 thymeleaf-extras-springsecurity6 = { module = "org.thymeleaf.extras:thymeleaf-extras-springsecurity6" }
 h2 = { module = "com.h2database:h2" }
@@ -31,5 +33,6 @@ test-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jp
 test-security = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 test-thymeleaf = { module = "org.springframework.boot:spring-boot-starter-thymeleaf-test" }
 test-validation = { module = "org.springframework.boot:spring-boot-starter-validation-test" }
+test-cache = { module = "org.springframework.boot:spring-boot-starter-cache-test" }
 test-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

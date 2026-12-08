@@ -15,6 +15,12 @@ spring:
       # 기본값(embedded)은 인메모리 DB에서만 실행 → 파일 DB에서도 data.sql 실행
       mode: always
       encoding: UTF-8
+  # 기상청 예보 캐시: 같은 격자 + 같은 발표시각은 결과가 같으므로 30분 보관
+  cache:
+    type: caffeine
+    cache-names: kmaForecast
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=30m
 
 ---
 # ===== local: H2 파일 모드 (재시작해도 데이터 유지), H2 콘솔 =====
@@ -47,4 +53,12 @@ logging:
 ---
 # ===== 기상청 API 설정 (시크릿은 환경변수로만 주입) =====
 kma:
+  base-url: https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0
+  # 공공데이터포털의 "Decoding" 키를 넣는다. (URI 생성 시 한 번만 인코딩됨)
   service-key: ${KMA_SERVICE_KEY:}
+  connect-timeout: 3s
+  read-timeout: 5s
+  # 단기예보는 발표 1회에 약 4일 x 24시간 x 12항목. 한 번에 모두 받도록 넉넉히.
+  num-of-rows: 1500
+  # 일시적 오류(5xx, 타임아웃) 재시도 간격 (@Retryable delayString에서 사용)
+  retry-delay-millis: 500

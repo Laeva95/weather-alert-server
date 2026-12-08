@@ -1,0 +1,119 @@
+package com.example.weatheralert.forecast.service;
+
+import static com.example.weatheralert.forecast.service.ForecastValueParser.parseInteger;
+import static com.example.weatheralert.forecast.service.ForecastValueParser.parseNumber;
+import static com.example.weatheralert.forecast.service.ForecastValueParser.parsePrecipitationMm;
+
+import com.example.weatheralert.forecast.client.BaseDateTime;
+import com.example.weatheralert.forecast.client.KmaForecastItem;
+import com.example.weatheralert.forecast.dto.DailyForecast;
+import com.example.weatheralert.forecast.dto.HourlyForecast;
+import com.example.weatheralert.forecast.dto.PrecipitationType;
+import com.example.weatheralert.forecast.dto.SkyCondition;
+import com.example.weatheralert.global.error.BusinessException;
+import com.example.weatheralert.global.error.ErrorCode;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** 기상청 예보 항목 목록 → 특정 날짜의 DailyForecast. 순수 로직이라 단위 테스트로 검증한다. */
+final class DailyForecastAssembler {
+
+	private DailyForecastAssembler() {
+	}
+
+	static DailyForecast assemble(Long regionId, String regionName, BaseDateTime base,
+		LocalDate date, List<KmaForecastItem> items) {
+
+		Map<LocalTime, Map<String, String>> byTime = new TreeMap<>(); // 시각 순 정렬
+		String tmn = null;
+		String tmx = null;
+		for (KmaForecastItem item : items) {
+			if (!date.equals(item.forecastDate())) {
+				continue;
+			}
+			switch (item.category()) {
+				case "TMN" -> tmn = item.value();
+				case "TMX" -> tmx = item.value();
+				default -> byTime.computeIfAbsent(item.forecastTime(), t -> new HashMap<>())
+					.put(item.category(), item.value());
+			}
+		}
+		if (byTime.isEmpty()) {
+			throw new BusinessException(ErrorCode.FORECAST_NOT_AVAILABLE,
+				"%s의 예보가 아직 없습니다.".formatted(date));
+		}
+
+		List<HourlyForecast> hourly = byTime.entrySet().stream()
+			.map(entry -> toHourly(entry.getKey(), entry.getValue()))
+			.toList();
+
+		return new DailyForecast(
+			regionId,
+			regionName,
+			date,
+			base.toLocalDateTime(),
+			firstNonNull(parseNumber(tmn), extreme(hourly, HourlyForecast::temperature, Comparator.reverseOrder())),
+			firstNonNull(parseNumber(tmx), extreme(hourly, HourlyForecast::temperature, Comparator.naturalOrder())),
+			extreme(hourly, HourlyForecast::precipitationProbability, Comparator.naturalOrder()),
+			dominantPrecipitationType(hourly),
+			dominantSky(hourly),
+			hourly);
+	}
+
+	private static HourlyForecast toHourly(LocalTime time, Map<String, String> values) {
+		String pcp = values.get("PCP");
+		return new HourlyForecast(
+			time,
+			parseNumber(values.get("TMP")),
+			parseInteger(values.get("POP")),
+			PrecipitationType.fromCode(values.get("PTY")),
+			SkyCondition.fromCode(values.get("SKY")),
+			pcp,
+			parsePrecipitationMm(pcp),
+			parseInteger(values.get("REH")),
+			parseNumber(values.get("WSD")));
+	}
+
+	/** 비교 기준으로 가장 큰 값 (reverseOrder를 넘기면 가장 작은 값) */
+	private static <T extends Comparable<T>> T extreme(List<HourlyForecast> hourly,
+		Function<HourlyForecast, T> getter, Comparator<T> comparator) {
+		return hourly.stream().map(getter).filter(Objects::nonNull).max(comparator).orElse(null);
+	}
+
+	private static PrecipitationType dominantPrecipitationType(List<HourlyForecast> hourly) {
+		return mostFrequent(hourly.stream()
+			.map(HourlyForecast::precipitationType)
+			.filter(PrecipitationType::hasPrecipitation)
+			.toList())
+			.orElse(PrecipitationType.NONE);
+	}
+
+	private static SkyCondition dominantSky(List<HourlyForecast> hourly) {
+		return mostFrequent(hourly.stream()
+			.map(HourlyForecast::sky)
+			.filter(sky -> sky != SkyCondition.UNKNOWN)
+			.toList())
+			.orElse(SkyCondition.UNKNOWN);
+	}
+
+	/** 가장 많이 나온 값. 횟수가 같으면 enum 뒤쪽(더 흐림/더 심한 강수) */
+	private static <E extends Enum<E>> java.util.Optional<E> mostFrequent(List<E> values) {
+		return values.stream()
+			.collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+			.entrySet().stream()
+			.max(Map.Entry.<E, Long>comparingByValue().thenComparing(e -> e.getKey().ordinal()))
+			.map(Map.Entry::getKey);
+	}
+
+	private static <T> T firstNonNull(T first, T second) {
+		return first != null ? first : second;
+	}
+}
