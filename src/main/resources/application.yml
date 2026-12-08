@@ -8,6 +8,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: update
+    # data.sql을 Hibernate 테이블 생성(ddl-auto) 이후에 실행
+    defer-datasource-initialization: true
+  sql:
+    init:
+      # 기본값(embedded)은 인메모리 DB에서만 실행 → 파일 DB에서도 data.sql 실행
+      mode: always
+      encoding: UTF-8
 
 ---
 # ===== local: H2 파일 모드 (재시작해도 데이터 유지), H2 콘솔 =====
