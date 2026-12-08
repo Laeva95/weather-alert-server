@@ -20,7 +20,8 @@ spring:
     type: caffeine
     cache-names: kmaForecast
     caffeine:
-      spec: maximumSize=500,expireAfterWrite=30m
+      # recordStats: 적중률 등 캐시 통계 기록 (Actuator 메트릭 cache.gets 등에서 확인 가능)
+      spec: maximumSize=500,expireAfterWrite=30m,recordStats
 
 ---
 # ===== local: H2 파일 모드 (재시작해도 데이터 유지), H2 콘솔 =====
@@ -37,7 +38,8 @@ spring:
       enabled: true
       path: /h2-console
   jpa:
-    show-sql: true
+    # SQL은 logging.level.org.hibernate.SQL=debug 로만 출력한다.
+    # (show-sql: true까지 켜면 System.out으로 한 번 더 찍혀 중복된다)
     properties:
       hibernate:
         format_sql: true
