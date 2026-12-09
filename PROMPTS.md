@@ -192,6 +192,28 @@ Phase 7을 진행해줘: 품질 정리와 배포 준비.
 - 에러: 서버의 ProblemDetail code를 사용자 메시지로 변환
 - 그다음 단계로 FCM 푸시: 서버에 DeviceToken 엔티티, POST /api/v1/devices, FcmNotificationSender(firebase-admin) 추가,
   구독 채널에 PUSH 활성화. 서버 쪽 변경은 ../server에서 별도로 진행할 수 있게 해야 할 일을 정리해줘.
+  (웹 브라우저 푸시도 같은 FCM으로 보낸다. DeviceToken의 platform은 ANDROID/WEB 두 가지로 설계)
+```
+
+### Phase 8-2. 웹 푸시 (서버 프로젝트에서 진행)
+
+> 안드로이드 FCM 서버 작업과 같은 Firebase 프로젝트를 사용합니다. 이 프롬프트는 `server` 폴더에서 실행하세요.
+> 준비물: Firebase 콘솔에서 **웹 앱 등록**(firebaseConfig), Cloud Messaging 설정의 **웹 푸시 인증서(VAPID 키)**,
+> 서버 발송용 **서비스 계정 키(JSON, git 제외)**.
+
+```
+Phase 8-2를 진행해줘: 웹 브라우저 푸시 알림 (FCM 웹 푸시).
+
+1. 웹 화면: 내 알림 페이지에 "이 브라우저에서 알림 받기" 버튼.
+   - 누르면 브라우저 알림 권한 요청 → 허용 시 FCM 토큰 발급 → 서버에 저장 (웹 세션 + CSRF로 저장, /api를 JS로 부르지 않는다)
+   - 이미 등록된 브라우저면 "알림 받는 중" 표시와 해제 버튼
+2. 서비스 워커 firebase-messaging-sw.js: 탭을 닫아 둬도 알림 표시, 알림 클릭 시 내 알림 페이지 열기.
+3. 서버: DeviceToken(platform=WEB) 저장/삭제, FcmNotificationSender가 회원의 ANDROID/WEB 토큰 모두에 발송.
+   - 만료/무효 토큰(UNREGISTERED 등) 응답이 오면 해당 토큰 삭제.
+4. Firebase 웹 설정값(firebaseConfig, VAPID 공개키)은 설정 파일/환경변수로 주입. 서비스 계정 키는 절대 커밋하지 않는다.
+5. 테스트: 토큰 등록/해제, 다른 회원 토큰 접근 불가, 무효 토큰 삭제, 발송 대상 선정(FCM 클라이언트는 목으로 대체).
+6. 요약에 웹 푸시 동작 원리(Push API, Service Worker, VAPID)와 브라우저별 지원 범위
+   (아이폰은 사파리 "홈 화면에 추가" 후에만 가능, HTTPS 필요·localhost 예외)를 설명해줘.
 ```
 
 ---

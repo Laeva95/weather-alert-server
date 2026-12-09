@@ -91,7 +91,7 @@ com.example.weatheralert
   - nx, ny는 `GridConverter`로 계산한 값을 쓰고, 테스트로 검증한다. (검증 기준: 서울시청 37.5665, 126.9780 → nx=60, ny=127)
 - **Subscription**: id, member, region, notifyTime(LocalTime), rainProbabilityThreshold(%, nullable), minTempBelow(nullable), maxTempAbove(nullable), channel(LOG/EMAIL/PUSH), enabled, lastSentDate
 - **NotificationHistory**: id, subscription, sentAt, channel, message, success, failReason
-- **DeviceToken** (Phase 8): id, member, token, platform(ANDROID), updatedAt
+- **DeviceToken** (Phase 8): id, member, token, platform(ANDROID/WEB), updatedAt
 
 ---
 
@@ -132,4 +132,5 @@ com.example.weatheralert
 - 페이징 응답은 Spring `Page`를 그대로 노출하지 않고 전용 DTO(`content`, `page`, `size`, `totalElements`, `hasNext`)로 감싼다.
 - Swagger(`/swagger-ui.html`)에 JWT 인증을 붙여서, 앱 개발할 때 API 명세로 그대로 사용한다.
 - 알림 채널 `PUSH`는 Phase 8에서 FCM으로 구현한다. 그 전까지는 enum에만 두고 선택 불가 처리.
+  - PUSH는 **안드로이드 앱 + 웹 브라우저(FCM 웹 푸시)** 둘 다 대상이다. 회원의 ANDROID/WEB 토큰 모두에 발송한다. (Phase 8-2)
 - 안드로이드 에뮬레이터에서 로컬 서버 주소는 `http://10.0.2.2:8080`.
