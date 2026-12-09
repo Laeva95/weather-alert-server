@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <!-- 휴대폰 브라우저에서 화면 비율을 맞추기 위한 설정 (반응형 필수) -->
@@ -18,9 +19,30 @@
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav ms-auto">
+                <ul class="navbar-nav ms-auto align-items-md-center gap-md-1">
                     <li class="nav-item"><a class="nav-link" href="/">홈</a></li>
                     <li class="nav-item"><a class="nav-link" href="/forecast">날씨 미리보기</a></li>
+
+                    <!-- 로그인 전 -->
+                    <li class="nav-item" sec:authorize="isAnonymous()">
+                        <a class="nav-link" th:href="@{/login}">로그인</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAnonymous()">
+                        <a class="btn btn-light btn-sm my-2 my-md-0" th:href="@{/signup}">회원가입</a>
+                    </li>
+
+                    <!-- 로그인 후: 닉네임 + 로그아웃 -->
+                    <li class="nav-item" sec:authorize="isAuthenticated()">
+                        <a class="nav-link" th:href="@{/members/me}">
+                            <span class="fw-semibold" sec:authentication="principal.nickname">닉네임</span>님
+                        </a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAuthenticated()">
+                        <!-- 로그아웃은 POST + CSRF 토큰 (th:action이 _csrf 숨은 필드를 자동으로 넣는다) -->
+                        <form th:action="@{/logout}" method="post" class="my-2 my-md-0">
+                            <button type="submit" class="btn btn-outline-light btn-sm">로그아웃</button>
+                        </form>
+                    </li>
                 </ul>
             </div>
         </div>
