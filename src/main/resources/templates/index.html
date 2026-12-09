@@ -19,6 +19,7 @@
                     <div class="d-flex flex-wrap gap-2">
                         <a href="/forecast" class="btn btn-primary">오늘 날씨 미리보기</a>
                         <a th:href="@{/signup}" class="btn btn-outline-primary" sec:authorize="isAnonymous()">회원가입하고 알림 받기</a>
+                        <a th:href="@{/subscriptions}" class="btn btn-outline-primary" sec:authorize="isAuthenticated()">내 알림 관리</a>
                     </div>
                 </div>
             </div>

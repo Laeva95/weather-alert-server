@@ -17,18 +17,32 @@ public class ForecastPreviewController {
 	private final RegionService regionService;
 	private final ForecastService forecastService;
 
+	/**
+	 * 오늘 예보 요약 HTML 조각 (구독 등록 화면에서 지역을 고르면 fetch로 불러와 끼워 넣는다).
+	 * JSON API(/api/v1/forecasts)를 JS로 그리는 대신, 서버가 같은 Thymeleaf 조각을 렌더링한다.
+	 */
+	@GetMapping("/forecast/summary")
+	public String summary(@RequestParam Long regionId, Model model) {
+		addForecast(regionId, model);
+		return "forecast/summary :: card";
+	}
+
 	@GetMapping("/forecast")
 	public String preview(@RequestParam(required = false) Long regionId, Model model) {
 		model.addAttribute("regions", regionService.findAll());
 		model.addAttribute("selectedRegionId", regionId);
 		if (regionId != null) {
-			try {
-				model.addAttribute("forecast", forecastService.getTodayForecast(regionId));
-			} catch (BusinessException e) {
-				// 화면에서는 에러 페이지 대신 안내 문구로 보여준다
-				model.addAttribute("errorMessage", e.getDetail());
-			}
+			addForecast(regionId, model);
 		}
 		return "forecast/preview";
+	}
+
+	private void addForecast(Long regionId, Model model) {
+		try {
+			model.addAttribute("forecast", forecastService.getTodayForecast(regionId));
+		} catch (BusinessException e) {
+			// 화면에서는 에러 페이지 대신 안내 문구로 보여준다
+			model.addAttribute("errorMessage", e.getDetail());
+		}
 	}
 }

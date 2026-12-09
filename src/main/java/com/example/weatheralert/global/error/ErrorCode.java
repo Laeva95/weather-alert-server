@@ -21,6 +21,11 @@ public enum ErrorCode {
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
 
+	// 알림 구독
+	SUBSCRIPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
+	SUBSCRIPTION_CONDITION_REQUIRED(HttpStatus.BAD_REQUEST, "알림 조건을 하나 이상 입력해 주세요."),
+	CHANNEL_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "선택할 수 없는 알림 채널입니다."),
+
 	// 지역
 	REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
 

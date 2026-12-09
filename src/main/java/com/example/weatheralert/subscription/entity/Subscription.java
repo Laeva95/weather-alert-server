@@ -1,0 +1,120 @@
+package com.example.weatheralert.subscription.entity;
+
+import com.example.weatheralert.global.error.BusinessException;
+import com.example.weatheralert.global.error.ErrorCode;
+import com.example.weatheralert.member.entity.Member;
+import com.example.weatheralert.region.entity.Region;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 알림 구독(조건). "매일 notifyTime에 region 예보를 보고, 조건 중 하나라도 맞으면 channel로 알려 줘."
+ *
+ * <p>조건 (null이면 사용 안 함, 최소 1개 필수)
+ * <ul>
+ *   <li>rainProbabilityThreshold: 강수확률이 이 값(%) 이상이면</li>
+ *   <li>minTempBelow: 최저기온이 이 값(℃) 이하이면</li>
+ *   <li>maxTempAbove: 최고기온이 이 값(℃) 이상이면</li>
+ * </ul>
+ */
+@Entity
+@Table(name = "subscription", indexes = {
+	@Index(name = "idx_subscription_member", columnList = "member_id"),
+	// Phase 5 스케줄러: "켜져 있고 알림 시각이 된 구독" 조회용
+	@Index(name = "idx_subscription_enabled_time", columnList = "enabled, notify_time")
+})
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Subscription {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	// LAZY: 구독을 조회할 때 회원/지역을 바로 가져오지 않는다. 필요할 때만 fetch join으로 함께 가져온다.
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "member_id", nullable = false)
+	private Member member;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "region_id", nullable = false)
+	private Region region;
+
+	@Column(nullable = false)
+	private LocalTime notifyTime;
+
+	private Integer rainProbabilityThreshold;
+
+	private Integer minTempBelow;
+
+	private Integer maxTempAbove;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private NotificationChannel channel;
+
+	@Column(nullable = false)
+	private boolean enabled;
+
+	/** 마지막으로 알림을 보낸 날짜 (하루 중복 발송 방지, Phase 5) */
+	private LocalDate lastSentDate;
+
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	private Subscription(Member member, LocalDateTime createdAt) {
+		this.member = member;
+		this.enabled = true;
+		this.createdAt = createdAt;
+	}
+
+	public static Subscription create(Member member, Region region, LocalTime notifyTime,
+		Integer rainProbabilityThreshold, Integer minTempBelow, Integer maxTempAbove,
+		NotificationChannel channel, LocalDateTime now) {
+		Subscription subscription = new Subscription(member, now);
+		subscription.update(region, notifyTime, rainProbabilityThreshold, minTempBelow, maxTempAbove, channel);
+		return subscription;
+	}
+
+	/** 조건 변경. 도메인 규칙(조건 1개 이상, 선택 가능한 채널)은 엔티티가 직접 지킨다. */
+	public void update(Region region, LocalTime notifyTime, Integer rainProbabilityThreshold,
+		Integer minTempBelow, Integer maxTempAbove, NotificationChannel channel) {
+		if (rainProbabilityThreshold == null && minTempBelow == null && maxTempAbove == null) {
+			throw new BusinessException(ErrorCode.SUBSCRIPTION_CONDITION_REQUIRED);
+		}
+		if (channel == null || !channel.isSelectable()) {
+			throw new BusinessException(ErrorCode.CHANNEL_NOT_SUPPORTED);
+		}
+		this.region = region;
+		this.notifyTime = notifyTime.truncatedTo(ChronoUnit.MINUTES); // 스케줄러가 분 단위로 동작
+		this.rainProbabilityThreshold = rainProbabilityThreshold;
+		this.minTempBelow = minTempBelow;
+		this.maxTempAbove = maxTempAbove;
+		this.channel = channel;
+	}
+
+	public void toggle() {
+		this.enabled = !this.enabled;
+	}
+
+	public void markSent(LocalDate date) {
+		this.lastSentDate = date;
+	}
+}
