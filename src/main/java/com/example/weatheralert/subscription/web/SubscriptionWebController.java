@@ -2,6 +2,7 @@ package com.example.weatheralert.subscription.web;
 
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.security.MemberUserDetails;
+import com.example.weatheralert.notification.service.NotificationProperties;
 import com.example.weatheralert.region.service.RegionService;
 import com.example.weatheralert.subscription.dto.SubscriptionForm;
 import com.example.weatheralert.subscription.entity.NotificationChannel;
@@ -32,10 +33,12 @@ public class SubscriptionWebController {
 
 	private final SubscriptionService subscriptionService;
 	private final RegionService regionService;
+	private final NotificationProperties notificationProperties;
 
 	@GetMapping
 	public String list(@AuthenticationPrincipal MemberUserDetails loginMember, Model model) {
 		model.addAttribute("subscriptions", subscriptionService.findMySubscriptions(loginMember.getId()));
+		model.addAttribute("testSendEnabled", notificationProperties.testSendEnabled());
 		return "subscription/list";
 	}
 

@@ -34,6 +34,7 @@
                         <div class="mb-3">
                             <label for="notifyTime" class="form-label">알림 시각 (매일)</label>
                             <input type="time" class="form-control" th:field="*{notifyTime}" th:errorclass="is-invalid">
+                            <div class="form-text">12시 전이면 오늘 날씨, 12시 이후면 내일 날씨로 판정해요. (예: 21:00 → 내일 날씨 미리 알림)</div>
                             <div class="invalid-feedback" th:errors="*{notifyTime}">시각 오류</div>
                         </div>
 

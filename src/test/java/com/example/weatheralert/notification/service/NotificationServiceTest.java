@@ -1,0 +1,338 @@
+package com.example.weatheralert.notification.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import com.example.weatheralert.forecast.dto.DailyForecast;
+import com.example.weatheralert.forecast.dto.PrecipitationType;
+import com.example.weatheralert.forecast.dto.SkyCondition;
+import com.example.weatheralert.forecast.service.ForecastService;
+import com.example.weatheralert.global.error.BusinessException;
+import com.example.weatheralert.global.error.ErrorCode;
+import com.example.weatheralert.member.repository.MemberRepository;
+import com.example.weatheralert.member.service.MemberService;
+import com.example.weatheralert.notification.dto.NotificationMessage;
+import com.example.weatheralert.notification.entity.NotificationHistory;
+import com.example.weatheralert.notification.repository.NotificationHistoryRepository;
+import com.example.weatheralert.notification.sender.LogNotificationSender;
+import com.example.weatheralert.notification.service.NotificationService.RunResult;
+import com.example.weatheralert.subscription.dto.SubscriptionCommand;
+import com.example.weatheralert.subscription.entity.NotificationChannel;
+import com.example.weatheralert.subscription.repository.SubscriptionRepository;
+import com.example.weatheralert.subscription.service.SubscriptionService;
+import com.example.weatheralert.support.MutableClock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+/**
+ * 스케줄러 발송 흐름: 대상 선정, 중복 방지, 실패 격리.
+ * 시각은 MutableClock으로 고정/변경하고, 기상청 대신 ForecastService를 목으로 바꾼다.
+ *
+ * <p>실제 서비스처럼 구독마다 따로 커밋되는지 확인하려고 테스트 전체를 @Transactional로 감싸지 않고,
+ * 끝난 뒤 데이터를 직접 지운다.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+// 안쪽 static 설정 클래스는 @Nested 테스트에서 자동으로 잡히지 않으므로 명시적으로 Import
+@Import(NotificationServiceTest.TestClockConfig.class)
+class NotificationServiceTest {
+
+	private static final LocalDate TODAY = LocalDate.of(2026, 12, 10);
+	private static final long SEOUL = 1L;
+	private static final long BUSAN = 3L;
+
+	@TestConfiguration
+	static class TestClockConfig {
+
+		@Bean
+		@Primary
+		MutableClock testClock() {
+			return new MutableClock(TODAY.atTime(7, 0));
+		}
+	}
+
+	@Autowired
+	private MutableClock clock;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationTargetService targetService;
+
+	@Autowired
+	private SubscriptionService subscriptionService;
+
+	@Autowired
+	private SubscriptionRepository subscriptionRepository;
+
+	@Autowired
+	private NotificationHistoryRepository historyRepository;
+
+	@Autowired
+	private MemberService memberService;
+
+	@Autowired
+	private MemberRepository memberRepository;
+
+	@MockitoBean
+	private ForecastService forecastService;
+
+	/** 진짜 LogNotificationSender를 감싼 스파이: 평소엔 그대로 동작, 필요할 때만 실패하게 만든다 */
+	@MockitoSpyBean
+	private LogNotificationSender logSender;
+
+	private Long me;
+
+	@BeforeEach
+	void setUp() {
+		clock.set(TODAY.atTime(7, 0));
+		me = memberService.signup("me@example.com", "password123", "나");
+		// 기본 예보: 강수확률 70% (강수확률 60% 조건이면 발송)
+		given(forecastService.getDailyForecast(anyLong(), any())).willAnswer(invocation ->
+			forecast(invocation.getArgument(1), 70));
+	}
+
+	@AfterEach
+	void cleanUp() {
+		historyRepository.deleteAll();
+		subscriptionRepository.deleteAll();
+		memberRepository.deleteAll();
+	}
+
+	private static DailyForecast forecast(LocalDate date, int pop) {
+		return new DailyForecast(SEOUL, "서울특별시 종로구", date, TODAY.atTime(5, 0), -2.0, 6.0, pop,
+			PrecipitationType.RAIN, SkyCondition.CLOUDY, List.of());
+	}
+
+	private Long subscribe(Long memberId, long regionId, String time, int rainThreshold, NotificationChannel channel) {
+		return subscriptionService.create(memberId, new SubscriptionCommand(regionId, LocalTime.parse(time),
+			rainThreshold, null, null, channel));
+	}
+
+	private Long subscribe(String time) {
+		return subscribe(me, SEOUL, time, 60, NotificationChannel.LOG);
+	}
+
+	private LocalDate lastSentDate(Long subscriptionId) {
+		return subscriptionRepository.findById(subscriptionId).orElseThrow().getLastSentDate();
+	}
+
+	@Nested
+	@DisplayName("대상 선정")
+	class Selection {
+
+		@Test
+		@DisplayName("07:00 실행: 시각이 지났고 2시간 안이며 켜진 구독만 발송")
+		void 대상() {
+			Long due0630 = subscribe("06:30");
+			Long due0700 = subscribe("07:00");
+			Long notYet = subscribe("07:01");
+			Long tooOld = subscribe("04:59");  // 2시간(05:00) 이전
+			Long disabled = subscribe("07:00");
+			subscriptionService.toggle(me, disabled);
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.total()).isEqualTo(2);
+			assertThat(result.sent()).isEqualTo(2);
+			assertThat(lastSentDate(due0630)).isEqualTo(TODAY);
+			assertThat(lastSentDate(due0700)).isEqualTo(TODAY);
+			assertThat(lastSentDate(notYet)).isNull();
+			assertThat(lastSentDate(tooOld)).isNull();
+			assertThat(lastSentDate(disabled)).isNull();
+			assertThat(historyRepository.findAll()).hasSize(2).allMatch(NotificationHistory::isSuccess);
+		}
+
+		@Test
+		@DisplayName("서버가 꺼져 있다 08:30에 켜져도 07:00 알림은 늦게라도 보낸다 (2시간 안)")
+		void 놓친_알림() {
+			Long id = subscribe("07:00");
+			clock.set(TODAY.atTime(8, 30));
+
+			assertThat(notificationService.sendDueNotifications().sent()).isEqualTo(1);
+			assertThat(lastSentDate(id)).isEqualTo(TODAY);
+		}
+
+		@Test
+		@DisplayName("자정 직후(00:30)에는 전날 23:30 알림을 오늘 몫으로 보내지 않는다")
+		void 자정_경계() {
+			subscribe("23:30");
+			clock.set(TODAY.atTime(0, 30));
+
+			assertThat(notificationService.sendDueNotifications().total()).isZero();
+		}
+
+		@Test
+		@DisplayName("12시 전 알림은 오늘 예보, 12시 이후 알림은 내일 예보로 판정")
+		void 판정_날짜() {
+			subscribe("07:00");
+			subscribe(me, BUSAN, "21:00", 60, NotificationChannel.LOG);
+			clock.set(TODAY.atTime(21, 0));
+
+			notificationService.sendDueNotifications();
+
+			// 07:00 구독은 2시간이 지나 대상 아님 → 21:00 구독만 (내일 날짜로 조회)
+			verify(forecastService).getDailyForecast(BUSAN, TODAY.plusDays(1));
+			assertThat(historyRepository.findAll()).singleElement()
+				.satisfies(h -> assertThat(h.getForecastDate()).isEqualTo(TODAY.plusDays(1)));
+		}
+
+		@Test
+		@DisplayName("같은 격자 + 같은 날짜는 예보를 한 번만 조회")
+		void 격자_묶기() {
+			Long other = memberService.signup("other@example.com", "password123", "남");
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			subscribe(other, SEOUL, "06:50", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG);
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.sent()).isEqualTo(3);
+			assertThat(result.forecastCalls()).isEqualTo(2);
+			verify(forecastService, times(1)).getDailyForecast(SEOUL, TODAY);
+			verify(forecastService, times(1)).getDailyForecast(BUSAN, TODAY);
+		}
+	}
+
+	@Nested
+	@DisplayName("중복 방지")
+	class Duplicate {
+
+		@Test
+		@DisplayName("같은 날 다시 실행해도 다시 보내지 않고, 다음 날에는 다시 보낸다")
+		void 하루_한번() {
+			subscribe("07:00");
+
+			assertThat(notificationService.sendDueNotifications().sent()).isEqualTo(1);
+			clock.set(TODAY.atTime(7, 1));
+			assertThat(notificationService.sendDueNotifications().total()).isZero();
+
+			clock.set(TODAY.plusDays(1).atTime(7, 0));
+			assertThat(notificationService.sendDueNotifications().sent()).isEqualTo(1);
+			assertThat(historyRepository.count()).isEqualTo(2);
+		}
+
+		@Test
+		@DisplayName("조건이 맞지 않으면 보내지 않지만 '오늘 처리 완료'로 기록해 매분 다시 판정하지 않는다")
+		void 조건_불일치() {
+			Long id = subscribe(me, SEOUL, "07:00", 80, NotificationChannel.LOG); // 예보 70% < 80%
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.notMatched()).isEqualTo(1);
+			assertThat(historyRepository.count()).isZero();
+			assertThat(lastSentDate(id)).isEqualTo(TODAY);
+			clock.set(TODAY.atTime(7, 1));
+			assertThat(notificationService.sendDueNotifications().total()).isZero();
+		}
+
+		@Test
+		@DisplayName("선점(claim)은 조건부 UPDATE라 같은 날 두 번째는 실패한다")
+		void 선점() {
+			Long id = subscribe("07:00");
+
+			assertThat(targetService.claim(id, TODAY)).isTrue();
+			assertThat(targetService.claim(id, TODAY)).isFalse();
+			assertThat(targetService.claim(id, TODAY.plusDays(1))).isTrue();
+		}
+	}
+
+	@Nested
+	@DisplayName("실패 격리")
+	class Failure {
+
+		@Test
+		@DisplayName("한 건 발송이 실패해도 나머지는 발송되고, 실패는 이력에 이유와 함께 남는다")
+		void 발송_실패() {
+			subscribe("06:50");
+			subscribe("07:00");
+			// 첫 번째 발송만 실패, 두 번째부터는 진짜 동작
+			doThrow(new IllegalStateException("SMTP 연결 실패")).doCallRealMethod()
+				.when(logSender).send(any(NotificationMessage.class));
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.failed()).isEqualTo(1);
+			assertThat(result.sent()).isEqualTo(1);
+			assertThat(historyRepository.findAll())
+				.anySatisfy(h -> {
+					assertThat(h.isSuccess()).isFalse();
+					assertThat(h.getFailReason()).contains("SMTP 연결 실패");
+				})
+				.anySatisfy(h -> assertThat(h.isSuccess()).isTrue());
+		}
+
+		@Test
+		@DisplayName("예보 조회가 실패한 지역은 처리 표시를 하지 않아 다음 실행에서 재시도, 다른 지역은 정상 발송")
+		void 예보_실패() {
+			Long seoul = subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			Long busan = subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG);
+			given(forecastService.getDailyForecast(eq(SEOUL), any()))
+				.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));
+
+			RunResult first = notificationService.sendDueNotifications();
+			assertThat(first.forecastFailed()).isEqualTo(1);
+			assertThat(first.sent()).isEqualTo(1);
+			assertThat(lastSentDate(seoul)).isNull();
+			assertThat(lastSentDate(busan)).isEqualTo(TODAY);
+
+			// 1분 뒤 기상청 복구 → 서울만 다시 대상
+			given(forecastService.getDailyForecast(eq(SEOUL), any())).willReturn(forecast(TODAY, 70));
+			clock.set(TODAY.atTime(7, 1));
+			RunResult second = notificationService.sendDueNotifications();
+			assertThat(second.total()).isEqualTo(1);
+			assertThat(second.sent()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	@DisplayName("EMAIL 구독인데 메일이 설정되지 않았으면 LOG로 대체 발송하고 이력에는 LOG로 기록")
+	void 이메일_미설정_대체() {
+		subscribe(me, SEOUL, "07:00", 60, NotificationChannel.EMAIL);
+
+		notificationService.sendDueNotifications();
+
+		assertThat(historyRepository.findAll()).singleElement()
+			.satisfies(h -> assertThat(h.getChannel()).isEqualTo(NotificationChannel.LOG));
+	}
+
+	@Test
+	@DisplayName("테스트 발송: 조건이 안 맞아도 [테스트]로 보내고, 오늘 처리 기록은 건드리지 않는다")
+	void 테스트_발송() {
+		Long id = subscribe(me, SEOUL, "21:00", 90, NotificationChannel.LOG); // 70% < 90% → 불일치
+
+		NotificationService.TestSendResult result = notificationService.sendTest(me, id);
+
+		assertThat(result.matched()).isFalse();
+		assertThat(result.success()).isTrue();
+		assertThat(lastSentDate(id)).isNull();
+		assertThat(historyRepository.findAll()).singleElement().satisfies(h -> {
+			assertThat(h.isTest()).isTrue();
+			assertThat(h.getMessage()).startsWith("[테스트] [날씨 알림] 내일(12/11 금)").contains("조건에 맞지 않아");
+		});
+	}
+}

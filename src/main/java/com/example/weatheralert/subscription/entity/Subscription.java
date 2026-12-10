@@ -73,7 +73,10 @@ public class Subscription {
 	@Column(nullable = false)
 	private boolean enabled;
 
-	/** 마지막으로 알림을 보낸 날짜 (하루 중복 발송 방지, Phase 5) */
+	/**
+	 * 마지막으로 알림을 "처리"한 날짜 (하루 중복 발송 방지).
+	 * 조건이 맞지 않아 보내지 않은 날도 기록한다. 그래야 매분 다시 판정하지 않는다.
+	 */
 	private LocalDate lastSentDate;
 
 	@Column(nullable = false, updatable = false)
@@ -114,7 +117,15 @@ public class Subscription {
 		this.enabled = !this.enabled;
 	}
 
-	public void markSent(LocalDate date) {
-		this.lastSentDate = date;
+	/**
+	 * 어느 날짜의 예보로 판정할지. 알림 시각이 12시 전이면 오늘, 12시부터는 내일.
+	 * 예: 07:00 → 오늘 날씨, 21:00 → 내일 날씨를 미리 알림
+	 */
+	public static boolean forecastsTomorrow(LocalTime notifyTime) {
+		return !notifyTime.isBefore(LocalTime.NOON);
+	}
+
+	public LocalDate forecastDate(LocalDate today) {
+		return forecastsTomorrow(notifyTime) ? today.plusDays(1) : today;
 	}
 }

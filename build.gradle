@@ -30,6 +30,8 @@ dependencies {
 	// 캐시: @Cacheable 추상화 + Caffeine(로컬 메모리 캐시, TTL 지원)
 	implementation libs.spring.boot.starter.cache
 	implementation libs.caffeine
+	// 메일 발송 (JavaMailSender). MAIL_USERNAME/MAIL_PASSWORD가 있을 때만 EmailNotificationSender가 켜진다
+	implementation libs.spring.boot.starter.mail
 
 	// H2 콘솔: Boot 4에서는 H2 드라이버만으로는 /h2-console이 동작하지 않는다
 	implementation libs.spring.boot.h2console

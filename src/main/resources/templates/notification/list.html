@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('발송 이력')}"></head>
+<body class="d-flex flex-column min-vh-100 bg-light">
+
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container py-4 flex-grow-1">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-9">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h1 class="h4 mb-0">발송 이력</h1>
+                <span class="small text-secondary" th:text="'총 ' + ${histories.totalElements} + '건'">총 0건</span>
+            </div>
+
+            <div th:if="${histories.isEmpty()}" class="card border-0 shadow-sm">
+                <div class="card-body text-center text-secondary py-5">
+                    아직 보낸 알림이 없습니다.<br>
+                    <span class="small">알림 시각이 되어 조건에 맞으면 여기에 기록됩니다.</span>
+                </div>
+            </div>
+
+            <!-- 한 건 = 카드 한 장 (휴대폰에서도 읽기 쉽게) -->
+            <div class="card border-0 shadow-sm mb-3" th:each="h : ${histories.content}">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <span class="fw-semibold" th:text="${h.regionName}">서울특별시 종로구</span>
+                            <span class="small text-secondary ms-1"
+                                  th:if="${h.forecastDate}" th:text="${#temporals.format(h.forecastDate, 'M/d')} + ' 예보'">12/10 예보</span>
+                        </div>
+                        <div class="d-flex gap-1">
+                            <span class="badge text-bg-warning" th:if="${h.test}">테스트</span>
+                            <span class="badge text-bg-light border" th:text="${h.channel.label}">로그</span>
+                            <span class="badge" th:classappend="${h.success} ? 'text-bg-success' : 'text-bg-danger'"
+                                  th:text="${h.success} ? '성공' : '실패'">성공</span>
+                        </div>
+                    </div>
+                    <!-- 줄바꿈을 그대로 보여준다 -->
+                    <div class="small" style="white-space: pre-line" th:text="${h.message}">[날씨 알림] ...</div>
+                    <div class="small text-danger mt-2" th:if="${h.failReason}" th:text="'실패 이유: ' + ${h.failReason}"></div>
+                    <div class="small text-muted mt-2" th:text="${#temporals.format(h.sentAt, 'yyyy-MM-dd HH:mm')}">2026-12-10 07:00</div>
+                </div>
+            </div>
+
+            <!-- 페이지 이동 (화면의 page는 1부터) -->
+            <nav th:if="${histories.totalPages > 1}" aria-label="발송 이력 페이지">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item" th:classappend="${histories.first} ? 'disabled'">
+                        <a class="page-link" th:href="@{/notifications(page=${histories.number})}">이전</a>
+                    </li>
+                    <li class="page-item disabled">
+                        <span class="page-link" th:text="${histories.number + 1} + ' / ' + ${histories.totalPages}">1 / 1</span>
+                    </li>
+                    <li class="page-item" th:classappend="${histories.last} ? 'disabled'">
+                        <a class="page-link" th:href="@{/notifications(page=${histories.number + 2})}">다음</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -22,6 +22,35 @@ spring:
     caffeine:
       # recordStats: 적중률 등 캐시 통계 기록 (Actuator 메트릭 cache.gets 등에서 확인 가능)
       spec: maximumSize=500,expireAfterWrite=30m,recordStats
+  # 메일(Gmail SMTP). 계정은 환경변수로만 주입한다. MAIL_USERNAME이 비어 있으면 이메일 발송기가 등록되지 않고 로그로 대체된다.
+  # Gmail은 일반 비밀번호가 아니라 "앱 비밀번호"(2단계 인증 필요)를 사용한다.
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+management:
+  health:
+    # 메일 서버 연결 상태를 /actuator/health에 포함하지 않는다 (메일 미설정 시 DOWN으로 보이는 것 방지)
+    mail:
+      enabled: false
+
+# 알림 발송 (Phase 5)
+notification:
+  scheduler:
+    # 매분 발송 대상 확인. 테스트에서는 끈다.
+    enabled: true
+  # 서버가 꺼져 있다 켜졌을 때, 알림 시각이 이 시간(분) 안에 지난 구독만 늦게라도 보낸다
+  catch-up-minutes: 120
+  # 내 알림 화면의 "지금 테스트 발송" 버튼 (local 프로파일에서만 true)
+  test-send-enabled: false
 
 ---
 # ===== local: H2 파일 모드 (재시작해도 데이터 유지), H2 콘솔 =====
@@ -51,6 +80,10 @@ logging:
   # 운영(prod)에서는 기본 패턴(시각 포함)을 쓴다.
   pattern:
     console: "%clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
+
+notification:
+  # 개발용 "지금 테스트 발송" 버튼
+  test-send-enabled: true
 
 ---
 # ===== 기상청 API 설정 (시크릿은 환경변수로만 주입) =====

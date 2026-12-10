@@ -23,6 +23,7 @@
                     <li class="nav-item"><a class="nav-link" href="/">홈</a></li>
                     <li class="nav-item"><a class="nav-link" href="/forecast">날씨 미리보기</a></li>
                     <li class="nav-item" sec:authorize="isAuthenticated()"><a class="nav-link" th:href="@{/subscriptions}">내 알림</a></li>
+                    <li class="nav-item" sec:authorize="isAuthenticated()"><a class="nav-link" th:href="@{/notifications}">발송 이력</a></li>
 
                     <!-- 로그인 전 -->
                     <li class="nav-item" sec:authorize="isAnonymous()">

@@ -32,6 +32,7 @@
                                     <h2 class="h6 mb-1" th:text="${s.regionName}">서울특별시 종로구</h2>
                                     <div class="small text-secondary">
                                         매일 <span class="fw-semibold" th:text="${#temporals.format(s.notifyTime, 'HH:mm')}">07:00</span>
+                                        · <span th:text="${s.forecastDayLabel()}">오늘 예보</span>
                                         · <span th:text="${s.channel.label}">로그</span>
                                     </div>
                                 </div>
@@ -48,6 +49,10 @@
                                     <button type="submit" class="btn btn-outline-secondary btn-sm"
                                             th:text="${s.enabled} ? '끄기' : '켜기'">끄기</button>
                                 </form>
+                                <!-- 개발용: local 프로파일에서만 -->
+                                <form th:if="${testSendEnabled}" th:action="@{/subscriptions/{id}/test-send(id=${s.id})}" method="post">
+                                    <button type="submit" class="btn btn-outline-warning btn-sm">지금 테스트 발송</button>
+                                </form>
                                 <form th:action="@{/subscriptions/{id}/delete(id=${s.id})}" method="post"
                                       onsubmit="return confirm('이 알림을 삭제할까요?');">
                                     <button type="submit" class="btn btn-outline-danger btn-sm">삭제</button>
@@ -57,7 +62,10 @@
                     </div>
                 </div>
             </div>
-            <p class="small text-muted mt-3 mb-0">조건 중 하나라도 맞으면 알림을 보냅니다. (발송은 다음 단계에서 구현)</p>
+            <p class="small text-muted mt-3 mb-0">
+                조건 중 하나라도 맞으면 알림을 보냅니다. 알림 시각이 12시 전이면 오늘, 12시 이후면 내일 예보로 판정합니다.
+                보낸 알림은 <a th:href="@{/notifications}">발송 이력</a>에서 볼 수 있습니다.
+            </p>
         </div>
     </div>
 </main>
