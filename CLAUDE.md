@@ -85,7 +85,9 @@ com.example.weatheralert
 
 ## 4. 도메인 모델 (초안, 구현하면서 다듬어도 됨)
 
-- **Member**: id, email(unique), password(BCrypt), nickname, role(USER/ADMIN), createdAt
+- **Member**: id, email(unique), password(BCrypt), nickname, role(USER/ADMIN), createdAt, emailVerifiedAt(null = 미인증)
+- **EmailVerificationToken** (Phase 5-2): id, member, tokenHash(SHA-256, 원문 저장 금지), expiresAt, usedAt, createdAt
+  - EMAIL 채널은 이메일 인증을 마친 회원만 선택/발송 가능
 - **Region**: id, sido, sigungu, latitude, longitude, nx, ny
   - 초기 데이터는 `data.sql`로 주요 시군구 10개 정도 넣는다.
   - nx, ny는 `GridConverter`로 계산한 값을 쓰고, 테스트로 검증한다. (검증 기준: 서울시청 37.5665, 126.9780 → nx=60, ny=127)
@@ -117,7 +119,8 @@ com.example.weatheralert
 - H2 URL: `jdbc:h2:file:./data/weather-alert;MODE=MySQL` (재시작해도 데이터 유지). `./data/`는 `.gitignore`.
 - H2 콘솔(`/h2-console`)은 **local 프로파일에서만** 켠다. Security에서 해당 경로 허용 + frameOptions sameOrigin.
 - `ddl-auto`: local은 `update`. MySQL로 옮길 때 Flyway로 전환한다.
-- 시크릿은 환경변수로 주입: `KMA_SERVICE_KEY`, `JWT_SECRET`(Phase 6), `MAIL_USERNAME`/`MAIL_PASSWORD`(선택)
+- 시크릿은 환경변수로 주입: `KMA_SERVICE_KEY`, `JWT_SECRET`(Phase 6), `MAIL_USERNAME`/`MAIL_PASSWORD`(선택, 없으면 메일 대신 로그 출력)
+- 인증 링크 주소: `APP_BASE_URL`(기본 `http://localhost:8080`, 배포 시 실제 도메인)
   - IntelliJ에서는 Run Configuration의 Environment variables에 설정.
 - 서버 시간대: `Asia/Seoul` 고정 (`Clock` 빈, `@Scheduled(zone = "Asia/Seoul")`).
 
