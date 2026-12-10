@@ -3,12 +3,14 @@ package com.example.weatheralert.notification.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
+import com.example.weatheralert.forecast.dto.HourlyForecast;
 import com.example.weatheralert.forecast.dto.PrecipitationType;
 import com.example.weatheralert.forecast.dto.SkyCondition;
 import com.example.weatheralert.notification.dto.AlertCondition;
 import com.example.weatheralert.notification.dto.AlertDecision;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -120,5 +122,38 @@ class AlertRuleEvaluatorTest {
 		assertThat(AlertRuleEvaluator.temp(-3.0)).isEqualTo("-3℃");
 		assertThat(AlertRuleEvaluator.temp(6.5)).isEqualTo("6.5℃");
 		assertThat(AlertRuleEvaluator.temp(null)).isEqualTo("-");
+	}
+
+	/** 시간별 강수량만 다른 예보 (원문, 하한 mm) */
+	private static HourlyForecast hour(int h, String pcp, Double mm) {
+		return new HourlyForecast(LocalTime.of(h, 0), 5.0, 60, PrecipitationType.RAIN, SkyCondition.CLOUDY, pcp, mm, 80,
+			2.0);
+	}
+
+	@Test
+	@DisplayName("하루 강수량: 시간별 합계, 범위·이상 값이 있으면 '이상', 정보가 없으면 표시 안 함")
+	void 강수량_표시() {
+		assertThat(AlertRuleEvaluator.precipitationAmount(List.of())).isNull();
+		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "강수없음", 0.0), hour(7, "강수없음", 0.0))))
+			.isEqualTo("강수량 없음");
+		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "강수없음", 0.0), hour(7, "1mm 미만", 0.0))))
+			.isEqualTo("강수량 1mm 미만");
+		assertThat(AlertRuleEvaluator.precipitationAmount(
+			List.of(hour(6, "1mm 미만", 0.0), hour(7, "1.0mm", 1.0), hour(8, "2.5mm", 2.5))))
+			.isEqualTo("강수량 약 3.5mm");
+		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "3.0mm", 3.0), hour(7, "1.0mm", 1.0))))
+			.isEqualTo("강수량 약 4mm");
+		assertThat(AlertRuleEvaluator.precipitationAmount(
+			List.of(hour(6, "30.0~50.0mm", 30.0), hour(7, "50.0mm 이상", 50.0))))
+			.isEqualTo("강수량 80mm 이상");
+	}
+
+	@Test
+	@DisplayName("예보 요약 끝에 강수량이 붙는다 (강수량은 조건이 아니라 요약 정보)")
+	void 요약에_강수량() {
+		DailyForecast f = new DailyForecast(1L, REGION, TODAY, LocalDateTime.of(2026, 12, 10, 5, 0), -1.0, 6.0, 70,
+			PrecipitationType.RAIN, SkyCondition.CLOUDY, List.of(hour(6, "2.0mm", 2.0), hour(7, "1mm 미만", 0.0)));
+		assertThat(AlertRuleEvaluator.summary(f))
+			.isEqualTo("흐림 · 비 · 최저 -1℃ / 최고 6℃ · 강수확률 최대 70% · 강수량 약 2mm");
 	}
 }
