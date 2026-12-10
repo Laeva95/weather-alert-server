@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
+import com.example.weatheralert.forecast.dto.HourlyForecast;
 import com.example.weatheralert.forecast.dto.PrecipitationType;
 import com.example.weatheralert.forecast.dto.SkyCondition;
 import com.example.weatheralert.forecast.service.ForecastService;
@@ -257,7 +258,11 @@ class SubscriptionWebControllerTest {
 	void 예보_조각() throws Exception {
 		given(forecastService.getTodayForecast(1L)).willReturn(new DailyForecast(1L, "서울특별시 종로구",
 			LocalDate.of(2026, 12, 9), LocalDateTime.of(2026, 12, 9, 5, 0), -3.0, 6.0, 70,
-			PrecipitationType.RAIN, SkyCondition.CLOUDY, List.of()));
+			PrecipitationType.RAIN, SkyCondition.CLOUDY, List.of(
+				new HourlyForecast(LocalTime.of(6, 0), 1.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "3.0mm", 3.0,
+					90, 2.0),
+				new HourlyForecast(LocalTime.of(7, 0), 2.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "5.0mm", 5.0,
+					90, 2.0))));
 		given(forecastService.getTodayForecast(2L))
 			.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));
 
@@ -265,6 +270,8 @@ class SubscriptionWebControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(content().string(containsString("서울특별시 종로구")))
 			.andExpect(content().string(containsString("70%")))
+			.andExpect(content().string(containsString("하루 강수량")))
+			.andExpect(content().string(containsString("약 8mm")))
 			.andExpect(content().string(not(containsString("<html"))));
 
 		mockMvc.perform(get("/forecast/summary").param("regionId", "2").with(user(me)))

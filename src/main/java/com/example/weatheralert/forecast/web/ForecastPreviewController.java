@@ -1,6 +1,8 @@
 package com.example.weatheralert.forecast.web;
 
+import com.example.weatheralert.forecast.dto.DailyForecast;
 import com.example.weatheralert.forecast.service.ForecastService;
+import com.example.weatheralert.forecast.service.PrecipitationAmounts;
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.region.service.RegionService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +41,9 @@ public class ForecastPreviewController {
 
 	private void addForecast(Long regionId, Model model) {
 		try {
-			model.addAttribute("forecast", forecastService.getTodayForecast(regionId));
+			DailyForecast forecast = forecastService.getTodayForecast(regionId);
+			model.addAttribute("forecast", forecast);
+			model.addAttribute("precipitationAmount", PrecipitationAmounts.dailyTotal(forecast.hourly()));
 		} catch (BusinessException e) {
 			// 화면에서는 에러 페이지 대신 안내 문구로 보여준다
 			model.addAttribute("errorMessage", e.getDetail());

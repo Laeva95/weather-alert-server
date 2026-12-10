@@ -1,7 +1,7 @@
 package com.example.weatheralert.notification.service;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
-import com.example.weatheralert.forecast.dto.HourlyForecast;
+import com.example.weatheralert.forecast.service.PrecipitationAmounts;
 import com.example.weatheralert.notification.dto.AlertCondition;
 import com.example.weatheralert.notification.dto.AlertDecision;
 import java.time.LocalDate;
@@ -83,42 +83,13 @@ public class AlertRuleEvaluator {
 
 	static String summary(DailyForecast f) {
 		String precipitation = f.precipitationType().hasPrecipitation() ? " · " + f.precipitationType().getLabel() : "";
-		String amount = precipitationAmount(f.hourly());
+		String amount = PrecipitationAmounts.dailyTotal(f.hourly());
 		return "%s%s · 최저 %s / 최고 %s · 강수확률 최대 %s%s".formatted(
 			f.sky().getLabel(), precipitation, temp(f.minTemperature()), temp(f.maxTemperature()),
 			f.maxPrecipitationProbability() == null ? "-" : f.maxPrecipitationProbability() + "%",
-			amount == null ? "" : " · " + amount);
+			amount == null ? "" : " · 강수량 " + amount);
 	}
 
-	/**
-	 * 하루 강수량 표시 (요약 전용, 조건 판정에는 쓰지 않음).
-	 * 단기예보 PCP는 1시간 강수량이고 "강수없음", "1mm 미만", "3.0mm", "30.0~50.0mm", "50.0mm 이상" 같은 문자열이다.
-	 * 시간별 하한값(mm)을 더하고, 범위/이상 값이 섞이면 실제로는 더 많을 수 있으므로 "이상"을 붙인다.
-	 * <ul>
-	 *   <li>강수량 정보가 하나도 없으면 null (표시 안 함)</li>
-	 *   <li>모두 "강수없음" → "강수량 없음"</li>
-	 *   <li>"1mm 미만"만 있음 → "강수량 1mm 미만"</li>
-	 *   <li>그 외 → "강수량 약 4mm" 또는 "강수량 30mm 이상"</li>
-	 * </ul>
-	 */
-	static String precipitationAmount(List<HourlyForecast> hourly) {
-		List<HourlyForecast> known = hourly == null ? List.of()
-			: hourly.stream().filter(h -> h.precipitationMm() != null).toList();
-		if (known.isEmpty()) {
-			return null;
-		}
-		double total = known.stream().mapToDouble(HourlyForecast::precipitationMm).sum();
-		boolean lowerBound = known.stream()
-			.anyMatch(h -> h.precipitation() != null
-				&& (h.precipitation().contains("~") || h.precipitation().contains("이상")));
-		boolean underOne = known.stream()
-			.anyMatch(h -> h.precipitation() != null && h.precipitation().contains("미만"));
-		if (total == 0) {
-			return underOne ? "강수량 1mm 미만" : "강수량 없음";
-		}
-		String mm = total == Math.floor(total) ? String.valueOf((long) total) : String.format(Locale.ROOT, "%.1f", total);
-		return lowerBound ? "강수량 " + mm + "mm 이상" : "강수량 약 " + mm + "mm";
-	}
 
 	/** -3.0 → "-3℃", 6.5 → "6.5℃", null → "-" */
 	static String temp(Double value) {

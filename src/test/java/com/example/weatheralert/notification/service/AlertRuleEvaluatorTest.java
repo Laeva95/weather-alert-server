@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
 import com.example.weatheralert.forecast.dto.HourlyForecast;
+import com.example.weatheralert.forecast.service.PrecipitationAmounts;
 import com.example.weatheralert.forecast.dto.PrecipitationType;
 import com.example.weatheralert.forecast.dto.SkyCondition;
 import com.example.weatheralert.notification.dto.AlertCondition;
@@ -133,19 +134,19 @@ class AlertRuleEvaluatorTest {
 	@Test
 	@DisplayName("하루 강수량: 시간별 합계, 범위·이상 값이 있으면 '이상', 정보가 없으면 표시 안 함")
 	void 강수량_표시() {
-		assertThat(AlertRuleEvaluator.precipitationAmount(List.of())).isNull();
-		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "강수없음", 0.0), hour(7, "강수없음", 0.0))))
-			.isEqualTo("강수량 없음");
-		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "강수없음", 0.0), hour(7, "1mm 미만", 0.0))))
-			.isEqualTo("강수량 1mm 미만");
-		assertThat(AlertRuleEvaluator.precipitationAmount(
+		assertThat(PrecipitationAmounts.dailyTotal(List.of())).isNull();
+		assertThat(PrecipitationAmounts.dailyTotal(List.of(hour(6, "강수없음", 0.0), hour(7, "강수없음", 0.0))))
+			.isEqualTo("없음");
+		assertThat(PrecipitationAmounts.dailyTotal(List.of(hour(6, "강수없음", 0.0), hour(7, "1mm 미만", 0.0))))
+			.isEqualTo("1mm 미만");
+		assertThat(PrecipitationAmounts.dailyTotal(
 			List.of(hour(6, "1mm 미만", 0.0), hour(7, "1.0mm", 1.0), hour(8, "2.5mm", 2.5))))
-			.isEqualTo("강수량 약 3.5mm");
-		assertThat(AlertRuleEvaluator.precipitationAmount(List.of(hour(6, "3.0mm", 3.0), hour(7, "1.0mm", 1.0))))
-			.isEqualTo("강수량 약 4mm");
-		assertThat(AlertRuleEvaluator.precipitationAmount(
+			.isEqualTo("약 3.5mm");
+		assertThat(PrecipitationAmounts.dailyTotal(List.of(hour(6, "3.0mm", 3.0), hour(7, "1.0mm", 1.0))))
+			.isEqualTo("약 4mm");
+		assertThat(PrecipitationAmounts.dailyTotal(
 			List.of(hour(6, "30.0~50.0mm", 30.0), hour(7, "50.0mm 이상", 50.0))))
-			.isEqualTo("강수량 80mm 이상");
+			.isEqualTo("80mm 이상");
 	}
 
 	@Test
