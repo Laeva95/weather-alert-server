@@ -77,7 +77,7 @@ class NotificationWebControllerTest {
 		}
 
 		private void record(Long memberId, String region, String message, boolean success, String failReason) {
-			DueTarget target = new DueTarget(1L, memberId, "x@example.com", "x", 1L, region, 60, 127,
+			DueTarget target = new DueTarget(1L, memberId, "x@example.com", "x", true, 1L, region, 60, 127,
 				new AlertCondition(60, null, null), NotificationChannel.LOG, LocalDate.of(2026, 12, 10));
 			historyService.record(target, NotificationChannel.LOG, message, success, failReason, false,
 				LocalDateTime.of(2026, 12, 10, 7, 0));

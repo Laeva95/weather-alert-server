@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class MemberService {
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 회원가입. 이메일은 소문자로 정규화해서 저장하고, 비밀번호는 BCrypt로 인코딩한다.
@@ -39,7 +41,10 @@ public class MemberService {
 			nickname.strip(), LocalDateTime.now(clock));
 		try {
 			// 동시에 같은 이메일로 가입하면 existsByEmail을 둘 다 통과할 수 있다 → DB 유니크 제약이 최종 방어선
-			return memberRepository.saveAndFlush(member).getId();
+			Long memberId = memberRepository.saveAndFlush(member).getId();
+			// 인증 메일은 이 트랜잭션이 커밋된 뒤에 보낸다 (EmailVerificationService.onSignedUp)
+			eventPublisher.publishEvent(new MemberSignedUpEvent(memberId));
+			return memberId;
 		} catch (DataIntegrityViolationException e) {
 			throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
 		}

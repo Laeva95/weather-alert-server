@@ -70,9 +70,12 @@
                             <div class="form-label">알림 채널</div>
                             <div class="form-check" th:each="ch : ${channels}">
                                 <!-- PUSH는 Phase 8 전까지 선택 불가 (서버에서도 한 번 더 막는다) -->
+                                <!-- EMAIL은 이메일 인증을 마친 회원만 (서버에서도 한 번 더 막는다) -->
                                 <input class="form-check-input" type="radio" th:field="*{channel}" th:value="${ch}"
-                                       th:disabled="${!ch.selectable}" th:errorclass="is-invalid">
+                                       th:disabled="${!ch.selectable or (ch.name() == 'EMAIL' and !emailVerified)}" th:errorclass="is-invalid">
                                 <label class="form-check-label" th:for="${#ids.prev('channel')}" th:text="${ch.label}">로그</label>
+                                <a th:if="${ch.name() == 'EMAIL' and !emailVerified}" th:href="@{/members/me}"
+                                   class="small ms-1">(이메일 인증 필요)</a>
                             </div>
                             <div class="text-danger small" th:errors="*{channel}">채널 오류</div>
                         </div>

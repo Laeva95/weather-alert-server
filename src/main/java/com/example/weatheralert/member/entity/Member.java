@@ -42,6 +42,9 @@ public class Member {
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
+	/** 이메일 인증 시각. null이면 미인증 (EMAIL 알림을 받을 수 없다) */
+	private LocalDateTime emailVerifiedAt;
+
 	private Member(String email, String encodedPassword, String nickname, MemberRole role, LocalDateTime createdAt) {
 		this.email = email;
 		this.password = encodedPassword;
@@ -53,5 +56,16 @@ public class Member {
 	/** 일반 회원 생성. 가입 시각은 Clock 기준으로 서비스에서 넘겨받는다. */
 	public static Member createUser(String email, String encodedPassword, String nickname, LocalDateTime createdAt) {
 		return new Member(email, encodedPassword, nickname, MemberRole.USER, createdAt);
+	}
+
+	public boolean isEmailVerified() {
+		return emailVerifiedAt != null;
+	}
+
+	/** 이메일 인증 완료. 이미 인증됐으면 처음 인증 시각을 유지한다. */
+	public void verifyEmail(LocalDateTime now) {
+		if (emailVerifiedAt == null) {
+			emailVerifiedAt = now;
+		}
 	}
 }

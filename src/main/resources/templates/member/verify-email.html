@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('이메일 인증')}"></head>
+<body class="d-flex flex-column min-vh-100 bg-light">
+
+<div th:replace="~{fragments/layout :: header}"></div>
+
+<main class="container py-5 flex-grow-1">
+    <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4 text-center">
+                    <th:block th:if="${verifiedEmail}">
+                        <h1 class="h4 mb-3 text-success">이메일 인증 완료</h1>
+                        <p class="mb-4"><span class="fw-semibold" th:text="${verifiedEmail}">you@example.com</span> 주소가 인증되었습니다.<br>
+                            이제 이메일로 날씨 알림을 받을 수 있습니다.</p>
+                        <a th:href="@{/subscriptions}" class="btn btn-primary">내 알림으로</a>
+                    </th:block>
+                    <th:block th:if="${errorMessage}">
+                        <h1 class="h4 mb-3 text-danger">인증 실패</h1>
+                        <p class="mb-4" th:text="${errorMessage}">인증 링크가 올바르지 않습니다.</p>
+                        <a th:href="@{/members/me}" class="btn btn-outline-primary">내 정보에서 다시 받기</a>
+                    </th:block>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>

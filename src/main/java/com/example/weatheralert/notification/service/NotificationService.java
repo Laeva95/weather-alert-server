@@ -124,6 +124,12 @@ public class NotificationService {
 
 	private SendResult send(DueTarget target, String title, String body, LocalDateTime now, boolean test) {
 		NotificationMessage message = new NotificationMessage(target.email(), target.nickname(), title, body);
+		// 이메일 인증 전에 만든 EMAIL 구독(기능 추가 전 데이터 등)은 보내지 않고 실패로 기록
+		if (target.channel() == NotificationChannel.EMAIL && !target.emailVerified()) {
+			String reason = "이메일 미인증: 내 정보에서 이메일 인증을 완료해 주세요.";
+			historyService.record(target, NotificationChannel.EMAIL, title + "\n" + body, false, reason, test, now);
+			return new SendResult(false, NotificationChannel.EMAIL, reason);
+		}
 		NotificationChannel used;
 		try {
 			used = dispatcher.dispatch(target.channel(), message);

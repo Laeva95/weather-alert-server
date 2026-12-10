@@ -33,7 +33,7 @@ public class SecurityConfig {
 	private static final String[] PUBLIC_API_GET = {"/api/v1/regions/**", "/api/v1/forecasts/**"};
 
 	private static final String[] PUBLIC_WEB = {
-		"/", "/login", "/signup", "/forecast",
+		"/", "/login", "/signup", "/forecast", "/verify-email",
 		"/css/**", "/js/**", "/images/**", "/favicon.ico",
 		"/error", "/actuator/health"
 	};

@@ -8,6 +8,7 @@ import com.example.weatheralert.region.entity.Region;
 import com.example.weatheralert.region.service.RegionService;
 import com.example.weatheralert.subscription.dto.SubscriptionCommand;
 import com.example.weatheralert.subscription.dto.SubscriptionResponse;
+import com.example.weatheralert.subscription.entity.NotificationChannel;
 import com.example.weatheralert.subscription.entity.Subscription;
 import com.example.weatheralert.subscription.repository.SubscriptionRepository;
 import java.time.Clock;
@@ -45,6 +46,7 @@ public class SubscriptionService {
 	public Long create(Long memberId, SubscriptionCommand command) {
 		// getReferenceById: SELECT 없이 id만 가진 프록시. FK(member_id)만 필요하므로 회원을 조회할 필요가 없다.
 		Member member = memberRepository.getReferenceById(memberId);
+		checkEmailChannelAllowed(member, command);
 		Region region = regionService.getRegion(command.regionId());
 		Subscription subscription = Subscription.create(member, region, command.notifyTime(),
 			command.rainProbabilityThreshold(), command.minTempBelow(), command.maxTempAbove(),
@@ -55,6 +57,7 @@ public class SubscriptionService {
 	@Transactional
 	public void update(Long memberId, Long subscriptionId, SubscriptionCommand command) {
 		Subscription subscription = findOwned(memberId, subscriptionId);
+		checkEmailChannelAllowed(subscription.getMember(), command);
 		Region region = subscription.getRegion().getId().equals(command.regionId())
 			? subscription.getRegion()
 			: regionService.getRegion(command.regionId());
@@ -74,6 +77,16 @@ public class SubscriptionService {
 	@Transactional
 	public void delete(Long memberId, Long subscriptionId) {
 		subscriptionRepository.delete(findOwned(memberId, subscriptionId));
+	}
+
+	/**
+	 * EMAIL 채널은 이메일 인증을 마친 회원만 선택할 수 있다.
+	 * (인증하지 않은 주소 = 남의 주소일 수도 있으므로, 원하지 않는 사람에게 매일 메일이 가는 것을 막는다)
+	 */
+	private static void checkEmailChannelAllowed(Member member, SubscriptionCommand command) {
+		if (command.channel() == NotificationChannel.EMAIL && !member.isEmailVerified()) {
+			throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
+		}
 	}
 
 	private Subscription findOwned(Long memberId, Long subscriptionId) {

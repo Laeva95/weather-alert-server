@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.error.ErrorCode;
+import com.example.weatheralert.member.repository.MemberRepository;
 import com.example.weatheralert.member.service.MemberService;
 import com.example.weatheralert.subscription.dto.SubscriptionCommand;
 import com.example.weatheralert.subscription.dto.SubscriptionResponse;
@@ -13,6 +14,7 @@ import com.example.weatheralert.subscription.entity.Subscription;
 import com.example.weatheralert.subscription.repository.SubscriptionRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -48,6 +50,9 @@ class SubscriptionServiceTest {
 	private MemberService memberService;
 
 	@Autowired
+	private MemberRepository memberRepository;
+
+	@Autowired
 	private EntityManager em;
 
 	@Autowired
@@ -60,6 +65,8 @@ class SubscriptionServiceTest {
 	void setUp() {
 		me = memberService.signup("me@example.com", "password123", "나");
 		other = memberService.signup("other@example.com", "password123", "남");
+		// EMAIL 채널을 쓰는 테스트가 있으므로 나는 이메일 인증을 마친 상태로 시작
+		memberRepository.findById(me).orElseThrow().verifyEmail(LocalDateTime.now());
 	}
 
 	private static SubscriptionCommand command(long regionId, String time, Integer rain, Integer minBelow,
@@ -118,6 +125,17 @@ class SubscriptionServiceTest {
 			assertErrorCode(() -> subscriptionService.create(me,
 				command(SEOUL, "07:00", 60, null, null, NotificationChannel.PUSH)),
 				ErrorCode.CHANNEL_NOT_SUPPORTED);
+		}
+
+		@Test
+		@DisplayName("이메일 미인증 회원은 EMAIL 채널로 등록/수정할 수 없다 (EMAIL_NOT_VERIFIED)")
+		void EMAIL_미인증() {
+			assertErrorCode(() -> subscriptionService.create(other,
+				command(SEOUL, "07:00", 60, null, null, NotificationChannel.EMAIL)), ErrorCode.EMAIL_NOT_VERIFIED);
+
+			Long id = subscriptionService.create(other, rainOnly(SEOUL));
+			assertErrorCode(() -> subscriptionService.update(other, id,
+				command(SEOUL, "07:00", 60, null, null, NotificationChannel.EMAIL)), ErrorCode.EMAIL_NOT_VERIFIED);
 		}
 
 		@Test

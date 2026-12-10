@@ -12,7 +12,8 @@
                 <div class="card-body p-4">
                     <h1 class="h4 mb-4">로그인</h1>
 
-                    <div th:if="${param.signup}" class="alert alert-success py-2">회원가입이 완료되었습니다. 로그인해 주세요.</div>
+                    <div th:if="${param.signup}" class="alert alert-success py-2">회원가입이 완료되었습니다. 로그인해 주세요.<br>
+                        <span class="small">가입한 주소로 인증 메일을 보냈습니다. 인증하면 이메일 알림을 받을 수 있어요.</span></div>
                     <div th:if="${param.logout}" class="alert alert-info py-2">로그아웃되었습니다.</div>
                     <!-- 실패 이유(없는 이메일/틀린 비밀번호)를 구분하지 않는다: 가입 여부 노출 방지 -->
                     <div th:if="${param.error}" class="alert alert-danger py-2">이메일 또는 비밀번호가 올바르지 않습니다.</div>

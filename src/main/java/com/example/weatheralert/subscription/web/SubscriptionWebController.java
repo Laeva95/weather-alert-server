@@ -2,6 +2,7 @@ package com.example.weatheralert.subscription.web;
 
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.security.MemberUserDetails;
+import com.example.weatheralert.member.service.MemberService;
 import com.example.weatheralert.notification.service.NotificationProperties;
 import com.example.weatheralert.region.service.RegionService;
 import com.example.weatheralert.subscription.dto.SubscriptionForm;
@@ -33,6 +34,7 @@ public class SubscriptionWebController {
 
 	private final SubscriptionService subscriptionService;
 	private final RegionService regionService;
+	private final MemberService memberService;
 	private final NotificationProperties notificationProperties;
 
 	@GetMapping
@@ -43,9 +45,9 @@ public class SubscriptionWebController {
 	}
 
 	@GetMapping("/new")
-	public String createForm(Model model) {
+	public String createForm(@AuthenticationPrincipal MemberUserDetails loginMember, Model model) {
 		model.addAttribute("subscriptionForm", new SubscriptionForm());
-		return formView(model, null);
+		return formView(loginMember, model, null);
 	}
 
 	@PostMapping
@@ -53,13 +55,13 @@ public class SubscriptionWebController {
 		@Valid @ModelAttribute SubscriptionForm subscriptionForm, BindingResult bindingResult,
 		Model model, RedirectAttributes redirectAttributes) {
 		if (bindingResult.hasErrors()) {
-			return formView(model, null);
+			return formView(loginMember, model, null);
 		}
 		try {
 			subscriptionService.create(loginMember.getId(), subscriptionForm.toCommand());
 		} catch (BusinessException e) {
 			rejectToForm(e, bindingResult);
-			return formView(model, null);
+			return formView(loginMember, model, null);
 		}
 		redirectAttributes.addFlashAttribute("message", "알림을 등록했습니다.");
 		return "redirect:/subscriptions";
@@ -71,7 +73,7 @@ public class SubscriptionWebController {
 		// 다른 회원의 구독이면 서비스가 SUBSCRIPTION_NOT_FOUND → WebExceptionHandler가 404 화면
 		model.addAttribute("subscriptionForm",
 			SubscriptionForm.from(subscriptionService.getMySubscription(loginMember.getId(), id)));
-		return formView(model, id);
+		return formView(loginMember, model, id);
 	}
 
 	@PostMapping("/{id}")
@@ -79,13 +81,13 @@ public class SubscriptionWebController {
 		@Valid @ModelAttribute SubscriptionForm subscriptionForm, BindingResult bindingResult,
 		Model model, RedirectAttributes redirectAttributes) {
 		if (bindingResult.hasErrors()) {
-			return formView(model, id);
+			return formView(loginMember, model, id);
 		}
 		try {
 			subscriptionService.update(loginMember.getId(), id, subscriptionForm.toCommand());
 		} catch (BusinessException e) {
 			rejectToForm(e, bindingResult);
-			return formView(model, id);
+			return formView(loginMember, model, id);
 		}
 		redirectAttributes.addFlashAttribute("message", "알림을 수정했습니다.");
 		return "redirect:/subscriptions";
@@ -108,7 +110,9 @@ public class SubscriptionWebController {
 	}
 
 	/** 등록/수정 화면 공통: 지역 목록, 채널 목록. subscriptionId가 null이면 등록 모드 */
-	private String formView(Model model, Long subscriptionId) {
+	private String formView(MemberUserDetails loginMember, Model model, Long subscriptionId) {
+		// 이메일 인증 여부는 세션 값이 아니라 DB에서 (인증 직후에도 바로 반영되도록)
+		model.addAttribute("emailVerified", memberService.getMember(loginMember.getId()).emailVerified());
 		model.addAttribute("regions", regionService.findAll());
 		model.addAttribute("channels", NotificationChannel.values());
 		model.addAttribute("subscriptionId", subscriptionId);
@@ -121,7 +125,7 @@ public class SubscriptionWebController {
 		String message = e.getErrorCode().getMessage();
 		switch (e.getErrorCode()) {
 			case REGION_NOT_FOUND -> bindingResult.rejectValue("regionId", code, message);
-			case CHANNEL_NOT_SUPPORTED -> bindingResult.rejectValue("channel", code, message);
+			case CHANNEL_NOT_SUPPORTED, EMAIL_NOT_VERIFIED -> bindingResult.rejectValue("channel", code, message);
 			case SUBSCRIPTION_CONDITION_REQUIRED -> bindingResult.reject(code, message);
 			default -> throw e;
 		}

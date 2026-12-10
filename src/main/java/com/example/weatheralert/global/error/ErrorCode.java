@@ -20,6 +20,12 @@ public enum ErrorCode {
 	// 회원
 	DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
+	EMAIL_NOT_VERIFIED(HttpStatus.FORBIDDEN, "이메일 인증을 완료해야 이메일 알림을 받을 수 있습니다."),
+	EMAIL_ALREADY_VERIFIED(HttpStatus.CONFLICT, "이미 인증된 이메일입니다."),
+	INVALID_VERIFICATION_TOKEN(HttpStatus.BAD_REQUEST, "인증 링크가 올바르지 않거나 이미 사용되었습니다."),
+	VERIFICATION_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST, "인증 링크가 만료되었습니다. 인증 메일을 다시 받아 주세요."),
+	VERIFICATION_EMAIL_TOO_FREQUENT(HttpStatus.TOO_MANY_REQUESTS, "인증 메일은 1분에 한 번만 보낼 수 있습니다. 잠시 후 다시 시도해 주세요."),
+	VERIFICATION_EMAIL_SEND_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."),
 
 	// 알림 구독
 	SUBSCRIPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),

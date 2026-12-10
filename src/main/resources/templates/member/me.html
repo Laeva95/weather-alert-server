@@ -11,14 +11,31 @@
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4">
                     <h1 class="h4 mb-4">내 정보</h1>
+                    <div th:if="${message}" class="alert alert-success py-2" th:text="${message}">인증 메일을 보냈습니다.</div>
+                    <div th:if="${errorMessage}" class="alert alert-danger py-2" th:text="${errorMessage}">오류</div>
                     <dl class="row mb-0" th:object="${member}">
                         <dt class="col-4 text-secondary fw-normal">이메일</dt>
-                        <dd class="col-8 text-break" th:text="*{email}">you@example.com</dd>
+                        <dd class="col-8 text-break">
+                            <span th:text="*{email}">you@example.com</span>
+                            <span th:if="*{emailVerified}" class="badge text-bg-success ms-1">인증됨</span>
+                            <span th:unless="*{emailVerified}" class="badge text-bg-warning ms-1">미인증</span>
+                        </dd>
                         <dt class="col-4 text-secondary fw-normal">닉네임</dt>
                         <dd class="col-8" th:text="*{nickname}">닉네임</dd>
                         <dt class="col-4 text-secondary fw-normal">가입일</dt>
                         <dd class="col-8 mb-0" th:text="${#temporals.format(member.createdAt, 'yyyy년 M월 d일')}">2026년 12월 9일</dd>
                     </dl>
+
+                    <!-- 미인증: 인증해야 이메일 알림을 받을 수 있다 -->
+                    <div th:unless="${member.emailVerified}" class="border-top pt-3 mt-3">
+                        <p class="small text-secondary mb-2">
+                            이메일 인증을 완료해야 이메일로 알림을 받을 수 있습니다.
+                            메일의 인증 링크는 24시간 동안 유효합니다.
+                        </p>
+                        <form th:action="@{/members/me/verification-email}" method="post">
+                            <button type="submit" class="btn btn-outline-primary btn-sm">인증 메일 다시 보내기</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>

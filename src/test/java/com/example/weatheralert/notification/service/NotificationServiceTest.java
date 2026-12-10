@@ -16,6 +16,7 @@ import com.example.weatheralert.forecast.dto.SkyCondition;
 import com.example.weatheralert.forecast.service.ForecastService;
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.error.ErrorCode;
+import com.example.weatheralert.member.repository.EmailVerificationTokenRepository;
 import com.example.weatheralert.member.repository.MemberRepository;
 import com.example.weatheralert.member.service.MemberService;
 import com.example.weatheralert.notification.dto.NotificationMessage;
@@ -28,6 +29,9 @@ import com.example.weatheralert.subscription.entity.NotificationChannel;
 import com.example.weatheralert.subscription.repository.SubscriptionRepository;
 import com.example.weatheralert.subscription.service.SubscriptionService;
 import com.example.weatheralert.support.MutableClock;
+import com.example.weatheralert.region.repository.RegionRepository;
+import com.example.weatheralert.subscription.entity.Subscription;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -98,6 +102,15 @@ class NotificationServiceTest {
 	@Autowired
 	private MemberRepository memberRepository;
 
+	@Autowired
+	private TransactionTemplate tx;
+
+	@Autowired
+	private EmailVerificationTokenRepository tokenRepository;
+
+	@Autowired
+	private RegionRepository regionRepository;
+
 	@MockitoBean
 	private ForecastService forecastService;
 
@@ -120,6 +133,7 @@ class NotificationServiceTest {
 	void cleanUp() {
 		historyRepository.deleteAll();
 		subscriptionRepository.deleteAll();
+		tokenRepository.deleteAll(); // 가입 이벤트로 발급된 인증 토큰
 		memberRepository.deleteAll();
 	}
 
@@ -135,6 +149,10 @@ class NotificationServiceTest {
 
 	private Long subscribe(String time) {
 		return subscribe(me, SEOUL, time, 60, NotificationChannel.LOG);
+	}
+
+	private void verifyMyEmail() {
+		tx.executeWithoutResult(status -> memberRepository.findById(me).orElseThrow().verifyEmail(TODAY.atTime(6, 0)));
 	}
 
 	private LocalDate lastSentDate(Long subscriptionId) {
@@ -312,12 +330,30 @@ class NotificationServiceTest {
 	@Test
 	@DisplayName("EMAIL 구독인데 메일이 설정되지 않았으면 LOG로 대체 발송하고 이력에는 LOG로 기록")
 	void 이메일_미설정_대체() {
+		verifyMyEmail();
 		subscribe(me, SEOUL, "07:00", 60, NotificationChannel.EMAIL);
 
 		notificationService.sendDueNotifications();
 
 		assertThat(historyRepository.findAll()).singleElement()
 			.satisfies(h -> assertThat(h.getChannel()).isEqualTo(NotificationChannel.LOG));
+	}
+
+	@Test
+	@DisplayName("인증 전에 만들어진 EMAIL 구독은 보내지 않고 '이메일 미인증' 실패로 기록 (기능 추가 전 데이터)")
+	void EMAIL_미인증_구독() {
+		// 서비스 검증을 거치지 않고 저장 = 인증 기능이 생기기 전에 만들어진 데이터
+		tx.executeWithoutResult(status -> subscriptionRepository.save(Subscription.create(
+			memberRepository.findById(me).orElseThrow(), regionRepository.findById(SEOUL).orElseThrow(),
+			LocalTime.of(7, 0), 60, null, null, NotificationChannel.EMAIL, TODAY.atTime(6, 0))));
+
+		RunResult result = notificationService.sendDueNotifications();
+
+		assertThat(result.failed()).isEqualTo(1);
+		assertThat(historyRepository.findAll()).singleElement().satisfies(h -> {
+			assertThat(h.isSuccess()).isFalse();
+			assertThat(h.getFailReason()).startsWith("이메일 미인증");
+		});
 	}
 
 	@Test

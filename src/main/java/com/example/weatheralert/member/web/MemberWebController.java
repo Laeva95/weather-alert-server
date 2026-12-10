@@ -3,6 +3,7 @@ package com.example.weatheralert.member.web;
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.security.MemberUserDetails;
 import com.example.weatheralert.member.dto.SignupForm;
+import com.example.weatheralert.member.service.EmailVerificationService;
 import com.example.weatheralert.member.service.MemberService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * 회원가입 / 로그인 화면 / 내 정보 (웹, 세션 로그인).
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 public class MemberWebController {
 
 	private final MemberService memberService;
+	private final EmailVerificationService emailVerificationService;
 
 	@GetMapping("/signup")
 	public String signupForm(@AuthenticationPrincipal MemberUserDetails loginMember, Model model) {
@@ -59,5 +63,32 @@ public class MemberWebController {
 	public String me(@AuthenticationPrincipal MemberUserDetails loginMember, Model model) {
 		model.addAttribute("member", memberService.getMember(loginMember.getId()));
 		return "member/me";
+	}
+
+	/** 인증 메일 다시 보내기 (로그인 필요) */
+	@PostMapping("/members/me/verification-email")
+	public String resendVerificationMail(@AuthenticationPrincipal MemberUserDetails loginMember,
+		RedirectAttributes redirectAttributes) {
+		try {
+			emailVerificationService.sendVerificationMail(loginMember.getId());
+			redirectAttributes.addFlashAttribute("message", "인증 메일을 보냈습니다. 메일함을 확인해 주세요.");
+		} catch (BusinessException e) {
+			redirectAttributes.addFlashAttribute("errorMessage", e.getDetail());
+		}
+		return "redirect:/members/me";
+	}
+
+	/**
+	 * 메일의 인증 링크. 로그인하지 않아도 된다 (메일을 다른 기기에서 열 수도 있으므로).
+	 * 토큰 자체가 추측할 수 없는 무작위 값이라 "링크를 가진 사람 = 메일함 주인"으로 본다.
+	 */
+	@GetMapping("/verify-email")
+	public String verifyEmail(@RequestParam(required = false) String token, Model model) {
+		try {
+			model.addAttribute("verifiedEmail", emailVerificationService.verify(token));
+		} catch (BusinessException e) {
+			model.addAttribute("errorMessage", e.getDetail());
+		}
+		return "member/verify-email";
 	}
 }

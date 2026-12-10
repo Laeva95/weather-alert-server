@@ -97,3 +97,11 @@ kma:
   num-of-rows: 1500
   # 일시적 오류(5xx, 타임아웃) 재시도 간격 (@Retryable delayString에서 사용)
   retry-delay-millis: 500
+
+---
+# ===== 이메일 인증 (Phase 5-2) =====
+email-verification:
+  # 인증 링크 앞부분. 배포하면 실제 도메인으로 바꾼다 (환경변수 APP_BASE_URL)
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  token-validity: 24h
+  resend-interval: 1m

@@ -13,6 +13,7 @@ public record DueTarget(
 	Long memberId,
 	String email,
 	String nickname,
+	boolean emailVerified,
 	Long regionId,
 	String regionName,
 	int nx,
@@ -25,6 +26,7 @@ public record DueTarget(
 	/** region, member가 로딩된 엔티티로, 트랜잭션 안에서 호출해야 한다. */
 	public static DueTarget from(Subscription s, LocalDate today) {
 		return new DueTarget(s.getId(), s.getMember().getId(), s.getMember().getEmail(), s.getMember().getNickname(),
+			s.getMember().isEmailVerified(),
 			s.getRegion().getId(), s.getRegion().getFullName(), s.getRegion().getNx(), s.getRegion().getNy(),
 			AlertCondition.from(s), s.getChannel(), s.forecastDate(today));
 	}
