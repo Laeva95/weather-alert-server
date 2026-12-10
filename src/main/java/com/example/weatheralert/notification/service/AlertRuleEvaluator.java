@@ -63,7 +63,8 @@ public class AlertRuleEvaluator {
 
 			예보 요약: %s
 			""".formatted(day, regionName, String.join("\n", lines), summary(forecast)).strip();
-		return new AlertDecision(!reasons.isEmpty(), title, body, List.copyOf(reasons));
+		String detail = String.join("\n", lines) + "\n예보 요약: " + summary(forecast);
+		return new AlertDecision(!reasons.isEmpty(), title, body, List.copyOf(reasons), day, detail);
 	}
 
 	/** "오늘(12/10 수)" / "내일(12/11 목)" / 그 외 "12/12 금" */

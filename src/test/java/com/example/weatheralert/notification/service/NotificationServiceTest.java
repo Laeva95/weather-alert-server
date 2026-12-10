@@ -32,6 +32,7 @@ import com.example.weatheralert.support.MutableClock;
 import com.example.weatheralert.region.repository.RegionRepository;
 import com.example.weatheralert.subscription.entity.Subscription;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.mockito.ArgumentCaptor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -170,7 +171,7 @@ class NotificationServiceTest {
 			Long due0700 = subscribe("07:00");
 			Long notYet = subscribe("07:01");
 			Long tooOld = subscribe("04:59");  // 2시간(05:00) 이전
-			Long disabled = subscribe("07:00");
+			Long disabled = subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG); // 같은 지역·시각은 중복 등록 불가
 			subscriptionService.toggle(me, disabled);
 
 			RunResult result = notificationService.sendDueNotifications();
@@ -231,6 +232,7 @@ class NotificationServiceTest {
 
 			assertThat(result.sent()).isEqualTo(3);
 			assertThat(result.forecastCalls()).isEqualTo(2);
+			assertThat(result.messages()).isEqualTo(2); // 나의 서울+부산 07:00은 한 통, 다른 회원은 따로
 			verify(forecastService, times(1)).getDailyForecast(SEOUL, TODAY);
 			verify(forecastService, times(1)).getDailyForecast(BUSAN, TODAY);
 		}
@@ -276,6 +278,91 @@ class NotificationServiceTest {
 			assertThat(targetService.claim(id, TODAY)).isTrue();
 			assertThat(targetService.claim(id, TODAY)).isFalse();
 			assertThat(targetService.claim(id, TODAY.plusDays(1))).isTrue();
+		}
+	}
+
+	@Nested
+	@DisplayName("묶음 발송")
+	class Bundle {
+
+		private List<NotificationMessage> sentMessages(int expected) {
+			ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
+			verify(logSender, times(expected)).send(captor.capture());
+			return captor.getAllValues();
+		}
+
+		@Test
+		@DisplayName("같은 회원·채널·시각이면 지역이 달라도 한 통으로, 이력은 구독마다 (묶음 2건)")
+		void 지역_달라도_한통() {
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG);
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.sent()).isEqualTo(2);
+			assertThat(result.messages()).isEqualTo(1);
+			NotificationMessage message = sentMessages(1).getFirst();
+			assertThat(message.title()).isEqualTo("[날씨 알림] 오늘(12/10 목) 서울특별시 종로구 외 1곳");
+			assertThat(message.body())
+				.startsWith("오늘(12/10 목) 날씨 알림 2곳입니다.")
+				.contains("[서울특별시 종로구]\n• 강수확률 최대 70%", "[부산광역시 중구]\n• 강수확률 최대 70%");
+			assertThat(historyRepository.findAll()).hasSize(2).allSatisfy(h -> {
+				assertThat(h.isSuccess()).isTrue();
+				assertThat(h.isBundled()).isTrue();
+				assertThat(h.getMessage()).startsWith("[날씨 알림] 오늘(12/10 목) " + h.getRegionName());
+			});
+		}
+
+		@Test
+		@DisplayName("알림 시각이 다르면 따로 보낸다")
+		void 시각_다르면_따로() {
+			subscribe(me, SEOUL, "06:50", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG);
+
+			assertThat(notificationService.sendDueNotifications().messages()).isEqualTo(2);
+			assertThat(sentMessages(2)).noneMatch(m -> m.title().contains("외"));
+			assertThat(historyRepository.findAll()).noneMatch(NotificationHistory::isBundled);
+		}
+
+		@Test
+		@DisplayName("채널이 다르면 따로 보낸다")
+		void 채널_다르면_따로() {
+			verifyMyEmail();
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.EMAIL); // 메일 미설정 → LOG로 대체 발송
+
+			assertThat(notificationService.sendDueNotifications().messages()).isEqualTo(2);
+			sentMessages(2);
+		}
+
+		@Test
+		@DisplayName("조건이 맞은 것만 묶는다: 하나만 맞으면 평소처럼 단독 메시지")
+		void 맞은_것만() {
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 80, NotificationChannel.LOG); // 70% < 80% → 불일치
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.sent()).isEqualTo(1);
+			assertThat(result.notMatched()).isEqualTo(1);
+			assertThat(sentMessages(1).getFirst().title()).isEqualTo("[날씨 알림] 오늘(12/10 목) 서울특별시 종로구");
+		}
+
+		@Test
+		@DisplayName("묶음 발송이 실패하면 포함된 알림 모두 실패로 기록")
+		void 묶음_실패() {
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.LOG);
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.LOG);
+			doThrow(new IllegalStateException("SMTP 연결 실패")).when(logSender).send(any(NotificationMessage.class));
+
+			RunResult result = notificationService.sendDueNotifications();
+
+			assertThat(result.failed()).isEqualTo(2);
+			assertThat(result.messages()).isZero();
+			assertThat(historyRepository.findAll()).hasSize(2).allSatisfy(h -> {
+				assertThat(h.isSuccess()).isFalse();
+				assertThat(h.getFailReason()).contains("SMTP 연결 실패");
+			});
 		}
 	}
 

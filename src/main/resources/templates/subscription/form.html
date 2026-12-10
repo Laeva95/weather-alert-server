@@ -20,6 +20,8 @@
                              th:if="${#fields.hasErrors('anyConditionPresent') or #fields.hasGlobalErrors()}">
                             <div th:each="err : ${#fields.errors('anyConditionPresent')}" th:text="${err}">알림 조건을 하나 이상 입력해 주세요.</div>
                             <div th:each="err : ${#fields.globalErrors()}" th:text="${err}"></div>
+                            <a th:if="${duplicateSubscriptionId}" th:href="@{/subscriptions/{id}/edit(id=${duplicateSubscriptionId})}"
+                               class="alert-link small">기존 알림 수정하기</a>
                         </div>
 
                         <div class="mb-3">

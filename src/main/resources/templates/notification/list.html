@@ -31,6 +31,8 @@
                         </div>
                         <div class="d-flex gap-1">
                             <span class="badge text-bg-warning" th:if="${h.test}">테스트</span>
+                            <span class="badge text-bg-info" th:if="${h.bundleSize > 1}"
+                                  th:text="'묶음 ' + ${h.bundleSize} + '건'">묶음 2건</span>
                             <span class="badge text-bg-light border" th:text="${h.channel.label}">로그</span>
                             <span class="badge" th:classappend="${h.success} ? 'text-bg-success' : 'text-bg-danger'"
                                   th:text="${h.success} ? '성공' : '실패'">성공</span>

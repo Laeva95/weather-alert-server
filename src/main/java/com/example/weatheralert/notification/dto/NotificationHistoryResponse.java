@@ -15,12 +15,13 @@ public record NotificationHistoryResponse(
 	boolean success,
 	String failReason,
 	boolean test,
-	LocalDateTime sentAt
+	LocalDateTime sentAt,
+	int bundleSize
 ) {
 
 	public static NotificationHistoryResponse from(NotificationHistory h) {
 		return new NotificationHistoryResponse(h.getId(), h.getSubscriptionId(), h.getRegionName(),
 			h.getForecastDate(), h.getChannel(), h.getMessage(), h.isSuccess(), h.getFailReason(), h.isTest(),
-			h.getSentAt());
+			h.getSentAt(), h.getBundleSize() == null ? 1 : h.getBundleSize());
 	}
 }

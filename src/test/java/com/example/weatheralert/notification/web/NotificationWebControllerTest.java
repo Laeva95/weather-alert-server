@@ -30,6 +30,7 @@ import com.example.weatheralert.subscription.service.SubscriptionService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -78,9 +79,9 @@ class NotificationWebControllerTest {
 
 		private void record(Long memberId, String region, String message, boolean success, String failReason) {
 			DueTarget target = new DueTarget(1L, memberId, "x@example.com", "x", true, 1L, region, 60, 127,
-				new AlertCondition(60, null, null), NotificationChannel.LOG, LocalDate.of(2026, 12, 10));
+				new AlertCondition(60, null, null), NotificationChannel.LOG, LocalTime.of(7, 0), LocalDate.of(2026, 12, 10));
 			historyService.record(target, NotificationChannel.LOG, message, success, failReason, false,
-				LocalDateTime.of(2026, 12, 10, 7, 0));
+				LocalDateTime.of(2026, 12, 10, 7, 0), 1);
 		}
 
 		@Test

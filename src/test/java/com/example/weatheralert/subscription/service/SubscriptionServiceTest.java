@@ -143,6 +143,37 @@ class SubscriptionServiceTest {
 		void 없는_지역() {
 			assertErrorCode(() -> subscriptionService.create(me, rainOnly(999L)), ErrorCode.REGION_NOT_FOUND);
 		}
+
+		@Test
+		@DisplayName("같은 지역·시각·채널은 중복 등록 불가 (꺼 둔 것 포함), 기존 알림 id를 알려 준다")
+		void 중복_등록() {
+			Long existing = subscriptionService.create(me, rainOnly(SEOUL));
+			subscriptionService.toggle(me, existing); // 꺼 둬도 중복
+
+			assertThatThrownBy(() -> subscriptionService.create(me,
+				command(SEOUL, "07:00:30", null, 0, null, NotificationChannel.LOG)))
+				.isInstanceOfSatisfying(DuplicateSubscriptionException.class, e -> {
+					assertThat(e.getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_SUBSCRIPTION);
+					assertThat(e.getExistingSubscriptionId()).isEqualTo(existing);
+				});
+
+			// 지역, 시각, 채널 중 하나라도 다르면 가능. 다른 회원도 가능
+			subscriptionService.create(me, rainOnly(BUSAN));
+			subscriptionService.create(me, command(SEOUL, "07:01", 60, null, null, NotificationChannel.LOG));
+			subscriptionService.create(me, command(SEOUL, "07:00", 60, null, null, NotificationChannel.EMAIL));
+			subscriptionService.create(other, rainOnly(SEOUL));
+		}
+
+		@Test
+		@DisplayName("수정으로 다른 알림과 겹치게 만들 수 없다. 자기 자신은 그대로 저장 가능")
+		void 수정_중복() {
+			subscriptionService.create(me, rainOnly(SEOUL));
+			Long busan = subscriptionService.create(me, rainOnly(BUSAN));
+
+			subscriptionService.update(me, busan, command(BUSAN, "07:00", 30, null, null, NotificationChannel.LOG));
+			assertErrorCode(() -> subscriptionService.update(me, busan, rainOnly(SEOUL)),
+				ErrorCode.DUPLICATE_SUBSCRIPTION);
+		}
 	}
 
 	@Nested

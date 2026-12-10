@@ -27,10 +27,10 @@ public class NotificationHistoryService {
 
 	@Transactional
 	public void record(DueTarget target, NotificationChannel usedChannel, String message, boolean success,
-		String failReason, boolean test, LocalDateTime sentAt) {
+		String failReason, boolean test, LocalDateTime sentAt, int bundleSize) {
 		historyRepository.save(NotificationHistory.of(memberRepository.getReferenceById(target.memberId()),
 			target.subscriptionId(), target.regionName(), target.forecastDate(), usedChannel, message, success,
-			failReason, test, sentAt));
+			failReason, test, sentAt, bundleSize));
 	}
 
 	/** 내 발송 이력, 최신순. page는 0부터 */

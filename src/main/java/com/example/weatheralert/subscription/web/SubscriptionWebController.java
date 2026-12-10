@@ -7,6 +7,7 @@ import com.example.weatheralert.notification.service.NotificationProperties;
 import com.example.weatheralert.region.service.RegionService;
 import com.example.weatheralert.subscription.dto.SubscriptionForm;
 import com.example.weatheralert.subscription.entity.NotificationChannel;
+import com.example.weatheralert.subscription.service.DuplicateSubscriptionException;
 import com.example.weatheralert.subscription.service.SubscriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -60,7 +61,7 @@ public class SubscriptionWebController {
 		try {
 			subscriptionService.create(loginMember.getId(), subscriptionForm.toCommand());
 		} catch (BusinessException e) {
-			rejectToForm(e, bindingResult);
+			rejectToForm(e, bindingResult, model);
 			return formView(loginMember, model, null);
 		}
 		redirectAttributes.addFlashAttribute("message", "알림을 등록했습니다.");
@@ -86,7 +87,7 @@ public class SubscriptionWebController {
 		try {
 			subscriptionService.update(loginMember.getId(), id, subscriptionForm.toCommand());
 		} catch (BusinessException e) {
-			rejectToForm(e, bindingResult);
+			rejectToForm(e, bindingResult, model);
 			return formView(loginMember, model, id);
 		}
 		redirectAttributes.addFlashAttribute("message", "알림을 수정했습니다.");
@@ -120,13 +121,16 @@ public class SubscriptionWebController {
 	}
 
 	/** 서비스(도메인) 검증 실패를 해당 입력칸 오류로 표시. 입력칸과 관계없는 오류는 그대로 던진다. */
-	private void rejectToForm(BusinessException e, BindingResult bindingResult) {
+	private void rejectToForm(BusinessException e, BindingResult bindingResult, Model model) {
+		if (e instanceof DuplicateSubscriptionException duplicate) {
+			model.addAttribute("duplicateSubscriptionId", duplicate.getExistingSubscriptionId()); // "기존 알림 수정하기" 링크
+		}
 		String code = e.getErrorCode().name();
 		String message = e.getErrorCode().getMessage();
 		switch (e.getErrorCode()) {
 			case REGION_NOT_FOUND -> bindingResult.rejectValue("regionId", code, message);
 			case CHANNEL_NOT_SUPPORTED, EMAIL_NOT_VERIFIED -> bindingResult.rejectValue("channel", code, message);
-			case SUBSCRIPTION_CONDITION_REQUIRED -> bindingResult.reject(code, message);
+			case SUBSCRIPTION_CONDITION_REQUIRED, DUPLICATE_SUBSCRIPTION -> bindingResult.reject(code, message);
 			default -> throw e;
 		}
 	}

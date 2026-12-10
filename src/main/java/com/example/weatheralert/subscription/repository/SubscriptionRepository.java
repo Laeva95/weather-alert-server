@@ -1,5 +1,6 @@
 package com.example.weatheralert.subscription.repository;
 
+import com.example.weatheralert.subscription.entity.NotificationChannel;
 import com.example.weatheralert.subscription.entity.Subscription;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -32,6 +33,21 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Long
 		where s.id = :id and s.member.id = :memberId
 		""")
 	Optional<Subscription> findWithRegionByIdAndMemberId(@Param("id") Long id, @Param("memberId") Long memberId);
+
+	/**
+	 * 같은 회원·지역·시각·채널의 구독 id (중복 등록 방지). 수정할 때는 자기 자신(excludeId)을 뺀다.
+	 * 꺼 둔 알림도 포함한다: 꺼 둔 것을 켜서 쓰면 되므로.
+	 */
+	@Query("""
+		select s.id from Subscription s
+		where s.member.id = :memberId and s.region.id = :regionId
+		  and s.notifyTime = :notifyTime and s.channel = :channel
+		  and (:excludeId is null or s.id <> :excludeId)
+		order by s.id
+		""")
+	List<Long> findDuplicateIds(@Param("memberId") Long memberId, @Param("regionId") Long regionId,
+		@Param("notifyTime") LocalTime notifyTime, @Param("channel") NotificationChannel channel,
+		@Param("excludeId") Long excludeId);
 
 	/**
 	 * 지금 보낼 구독 (스케줄러용): 켜져 있고, 알림 시각이 [from, to] 사이이고, 오늘 아직 처리하지 않은 것.

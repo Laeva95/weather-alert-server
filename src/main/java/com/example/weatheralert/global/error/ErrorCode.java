@@ -31,6 +31,7 @@ public enum ErrorCode {
 	SUBSCRIPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
 	SUBSCRIPTION_CONDITION_REQUIRED(HttpStatus.BAD_REQUEST, "알림 조건을 하나 이상 입력해 주세요."),
 	CHANNEL_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "선택할 수 없는 알림 채널입니다."),
+	DUPLICATE_SUBSCRIPTION(HttpStatus.CONFLICT, "같은 지역, 같은 시각, 같은 채널의 알림이 이미 있습니다. 기존 알림에 조건을 추가해 주세요."),
 
 	// 지역
 	REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),

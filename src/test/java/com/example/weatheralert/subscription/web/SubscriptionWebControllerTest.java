@@ -180,6 +180,19 @@ class SubscriptionWebControllerTest {
 	}
 
 	@Test
+	@DisplayName("같은 지역·시각·채널을 다시 등록하면 안내 문구와 기존 알림 수정 링크")
+	void 중복_등록() throws Exception {
+		Long existing = createFor(me.getId(), 1L); // 07:00 LOG
+
+		mockMvc.perform(validForm("/subscriptions", "notifyTime", "07:00"))
+			.andExpect(status().isOk())
+			.andExpect(model().attributeHasErrors("subscriptionForm"))
+			.andExpect(content().string(containsString("같은 지역, 같은 시각, 같은 채널의 알림이 이미 있습니다.")))
+			.andExpect(content().string(containsString("/subscriptions/" + existing + "/edit")));
+		assertThat(subscriptionRepository.count()).isEqualTo(1);
+	}
+
+	@Test
 	@DisplayName("수정 화면에는 기존 값이 채워져 있고, 저장하면 반영된다")
 	void 수정() throws Exception {
 		Long id = createFor(me.getId(), 1L);

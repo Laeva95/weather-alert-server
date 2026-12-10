@@ -71,12 +71,15 @@ public class NotificationHistory {
 	@Column(nullable = false)
 	private boolean test;
 
+	/** 한 통으로 묶여 나간 알림 수 (1 = 단독). 기존 데이터를 위해 null 허용, null도 단독으로 본다 */
+	private Integer bundleSize;
+
 	@Column(nullable = false)
 	private LocalDateTime sentAt;
 
 	public static NotificationHistory of(Member member, Long subscriptionId, String regionName,
 		LocalDate forecastDate, NotificationChannel channel, String message, boolean success, String failReason,
-		boolean test, LocalDateTime sentAt) {
+		boolean test, LocalDateTime sentAt, int bundleSize) {
 		NotificationHistory history = new NotificationHistory();
 		history.member = member;
 		history.subscriptionId = subscriptionId;
@@ -88,7 +91,13 @@ public class NotificationHistory {
 		history.failReason = truncate(failReason, 500);
 		history.test = test;
 		history.sentAt = sentAt;
+		history.bundleSize = bundleSize;
 		return history;
+	}
+
+	/** 다른 알림과 한 통으로 묶여 나갔는지 */
+	public boolean isBundled() {
+		return bundleSize != null && bundleSize > 1;
 	}
 
 	private static String truncate(String value, int max) {

@@ -13,6 +13,8 @@ import com.example.weatheralert.subscription.entity.Subscription;
 import com.example.weatheralert.subscription.repository.SubscriptionRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -47,6 +49,7 @@ public class SubscriptionService {
 		// getReferenceById: SELECT 없이 id만 가진 프록시. FK(member_id)만 필요하므로 회원을 조회할 필요가 없다.
 		Member member = memberRepository.getReferenceById(memberId);
 		checkEmailChannelAllowed(member, command);
+		checkDuplicate(memberId, command, null);
 		Region region = regionService.getRegion(command.regionId());
 		Subscription subscription = Subscription.create(member, region, command.notifyTime(),
 			command.rainProbabilityThreshold(), command.minTempBelow(), command.maxTempAbove(),
@@ -58,6 +61,7 @@ public class SubscriptionService {
 	public void update(Long memberId, Long subscriptionId, SubscriptionCommand command) {
 		Subscription subscription = findOwned(memberId, subscriptionId);
 		checkEmailChannelAllowed(subscription.getMember(), command);
+		checkDuplicate(memberId, command, subscriptionId);
 		Region region = subscription.getRegion().getId().equals(command.regionId())
 			? subscription.getRegion()
 			: regionService.getRegion(command.regionId());
@@ -87,6 +91,22 @@ public class SubscriptionService {
 		if (command.channel() == NotificationChannel.EMAIL && !member.isEmailVerified()) {
 			throw new BusinessException(ErrorCode.EMAIL_NOT_VERIFIED);
 		}
+	}
+
+	/**
+	 * 같은 지역·시각·채널의 알림이 이미 있으면 거부한다 (같은 메시지가 두 번 가는 것을 처음부터 막기).
+	 * 조건은 한 알림에 여러 개 넣을 수 있으므로 기존 알림에 조건을 추가하면 된다.
+	 */
+	private void checkDuplicate(Long memberId, SubscriptionCommand command, Long excludeId) {
+		if (command.notifyTime() == null || command.regionId() == null) {
+			return; // 다른 검증에서 걸린다
+		}
+		LocalTime notifyTime = command.notifyTime().truncatedTo(ChronoUnit.MINUTES); // 저장 규칙과 같게
+		subscriptionRepository.findDuplicateIds(memberId, command.regionId(), notifyTime, command.channel(), excludeId)
+			.stream().findFirst()
+			.ifPresent(existingId -> {
+				throw new DuplicateSubscriptionException(existingId);
+			});
 	}
 
 	private Subscription findOwned(Long memberId, Long subscriptionId) {

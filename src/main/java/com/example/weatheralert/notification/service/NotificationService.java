@@ -11,6 +11,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +26,8 @@ import org.springframework.stereotype.Service;
  * <ol>
  *   <li>대상 조회: 켜져 있고, 알림 시각이 지났고(최근 catchUpMinutes 안), 오늘 아직 처리하지 않은 구독</li>
  *   <li>같은 격자 + 같은 날짜끼리 묶어서 예보를 한 번만 조회 (같은 발표시각은 캐시도 적용)</li>
- *   <li>구독마다: 오늘 처리 선점(claim) → 조건 판정 → 맞으면 발송 → 이력 저장</li>
+ *   <li>구독마다: 오늘 처리 선점(claim) → 조건 판정. 맞은 것만 모아 둔다</li>
+ *   <li>맞은 알림을 <b>회원 + 채널 + 알림 시각</b>으로 묶어 한 통씩 발송 → 구독마다 이력 저장</li>
  * </ol>
  * 이 클래스에는 트랜잭션을 걸지 않는다. 기상청 호출, 메일 발송처럼 느린 작업 동안 DB 커넥션을 잡고 있지 않도록
  * 짧은 DB 작업만 NotificationTargetService/NotificationHistoryService의 트랜잭션으로 처리한다.
@@ -60,7 +63,9 @@ public class NotificationService {
 		Map<DueTarget.GridDateKey, List<DueTarget>> groups = targets.stream()
 			.collect(Collectors.groupingBy(DueTarget::gridDateKey, LinkedHashMap::new, Collectors.toList()));
 
+		// 1) 예보 조회 + 선점 + 판정. 맞은 알림은 바로 보내지 않고 모아 둔다
 		Counter counter = new Counter();
+		List<Matched> matched = new ArrayList<>();
 		groups.forEach((key, group) -> {
 			DailyForecast forecast;
 			try {
@@ -74,38 +79,76 @@ public class NotificationService {
 			}
 			for (DueTarget target : group) {
 				try {
-					counter.add(processOne(target, forecast, today, now));
+					// 오늘 처리 선점. 이미 처리됐으면(동시에 다른 실행이 가져감) 건너뛴다 → 중복 발송 방지
+					if (!targetService.claim(target.subscriptionId(), today)) {
+						counter.skipped++;
+						continue;
+					}
+					// 판정. 맞지 않아도 오늘은 처리 완료 (매분 다시 판정하지 않음)
+					AlertDecision decision = evaluator.evaluate(target.condition(), target.regionName(), forecast,
+						today);
+					if (decision.matched()) {
+						matched.add(new Matched(target, decision));
+					} else {
+						counter.notMatched++;
+					}
 				} catch (RuntimeException e) {
 					log.error("[알림] 구독 {} 처리 중 오류 (다른 구독은 계속 처리)", target.subscriptionId(), e);
-					counter.add(Outcome.ERROR);
+					counter.error++;
 				}
 			}
 		});
 
+		// 2) 같은 회원 + 같은 채널 + 같은 알림 시각은 한 통으로
+		Map<DueTarget.BundleKey, List<Matched>> bundles = matched.stream()
+			.sorted(Comparator.comparing(m -> m.target().subscriptionId()))
+			.collect(Collectors.groupingBy(m -> m.target().bundleKey(), LinkedHashMap::new, Collectors.toList()));
+		bundles.values().forEach(bundle -> {
+			try {
+				Message message = combine(bundle);
+				SendResult result = send(bundle, message.title(), message.body(), now, false);
+				if (result.success()) {
+					counter.sent += bundle.size();
+					counter.messages++;
+				} else {
+					counter.failed += bundle.size();
+				}
+			} catch (RuntimeException e) {
+				log.error("[알림] 묶음 발송 중 오류 (구독 {})", bundle.stream().map(m -> m.target().subscriptionId()).toList(), e);
+				counter.error += bundle.size();
+			}
+		});
+
 		RunResult result = counter.toResult(targets.size(), groups.size());
-		log.info("[알림] 대상 {}건 (예보 조회 {}회): 발송 {}, 조건 불일치 {}, 발송 실패 {}, 이미 처리됨 {}, 예보 실패 {}, 오류 {}",
-			result.total(), result.forecastCalls(), result.sent(), result.notMatched(), result.failed(),
-			result.skipped(), result.forecastFailed(), result.error());
+		log.info("[알림] 대상 {}건 (예보 조회 {}회): 발송 {} (메시지 {}통), 조건 불일치 {}, 발송 실패 {}, 이미 처리됨 {}, 예보 실패 {}, 오류 {}",
+			result.total(), result.forecastCalls(), result.sent(), result.messages(), result.notMatched(),
+			result.failed(), result.skipped(), result.forecastFailed(), result.error());
 		return result;
 	}
 
-	private Outcome processOne(DueTarget target, DailyForecast forecast, LocalDate today, LocalDateTime now) {
-		// 1) 오늘 처리 선점. 이미 처리됐으면(동시에 다른 실행이 가져감) 건너뛴다 → 중복 발송 방지
-		if (!targetService.claim(target.subscriptionId(), today)) {
-			return Outcome.SKIPPED;
+	/**
+	 * 한 통으로 보낼 제목과 본문. 한 건이면 판정 결과 그대로, 여러 건이면 지역별로 나눠 적는다.
+	 * 묶음 안의 알림은 알림 시각이 같으므로 예보 날짜(오늘/내일)도 같다.
+	 */
+	static Message combine(List<Matched> bundle) {
+		if (bundle.size() == 1) {
+			AlertDecision only = bundle.getFirst().decision();
+			return new Message(only.title(), only.body());
 		}
-		// 2) 판정. 맞지 않아도 오늘은 처리 완료 (매분 다시 판정하지 않음)
-		AlertDecision decision = evaluator.evaluate(target.condition(), target.regionName(), forecast, today);
-		if (!decision.matched()) {
-			return Outcome.NOT_MATCHED;
+		Matched first = bundle.getFirst();
+		String day = first.decision().dayLabel();
+		String title = "[날씨 알림] %s %s 외 %d곳".formatted(day, first.target().regionName(), bundle.size() - 1);
+		StringBuilder body = new StringBuilder("%s 날씨 알림 %d곳입니다.".formatted(day, bundle.size()));
+		for (Matched m : bundle) {
+			body.append("\n\n[").append(m.target().regionName()).append("]\n").append(m.decision().detail());
 		}
-		// 3) 발송 + 이력
-		return send(target, decision.title(), decision.body(), now, false).success() ? Outcome.SENT : Outcome.FAILED;
+		return new Message(title, body.toString());
 	}
 
 	/**
 	 * 개발용 "지금 테스트 발송": 시각, 켜짐 여부, 오늘 처리 여부와 상관없이 지금 판정해서 바로 보낸다.
 	 * 조건에 맞지 않아도 보내되 그 사실을 본문에 적는다. 오늘 처리 기록(lastSentDate)은 건드리지 않는다.
+	 * 버튼을 누른 그 알림 하나만 보낸다 (묶지 않음).
 	 */
 	public TestSendResult sendTest(Long memberId, Long subscriptionId) {
 		LocalDateTime now = LocalDateTime.now(clock);
@@ -118,32 +161,50 @@ public class NotificationService {
 			? decision.body()
 			: "지금 예보로는 조건에 맞지 않아, 실제로는 보내지 않는 알림입니다.\n\n예보 요약: "
 				+ AlertRuleEvaluator.summary(forecast);
-		SendResult result = send(target, "[테스트] " + decision.title(), body, now, true);
+		SendResult result = send(List.of(new Matched(target, decision)), "[테스트] " + decision.title(), body, now,
+			true);
 		return new TestSendResult(decision.matched(), result.success(), result.usedChannel(), result.failReason());
 	}
 
-	private SendResult send(DueTarget target, String title, String body, LocalDateTime now, boolean test) {
-		NotificationMessage message = new NotificationMessage(target.email(), target.nickname(), title, body);
-		// 이메일 인증 전에 만든 EMAIL 구독(기능 추가 전 데이터 등)은 보내지 않고 실패로 기록
-		if (target.channel() == NotificationChannel.EMAIL && !target.emailVerified()) {
-			String reason = "이메일 미인증: 내 정보에서 이메일 인증을 완료해 주세요.";
-			historyService.record(target, NotificationChannel.EMAIL, title + "\n" + body, false, reason, test, now);
-			return new SendResult(false, NotificationChannel.EMAIL, reason);
-		}
+	/**
+	 * 한 통을 보내고, 묶음에 포함된 구독마다 이력을 남긴다 (성공/실패 모두 같은 결과).
+	 * 묶음 안은 회원과 채널이 같으므로 받는 사람과 인증 여부도 같다.
+	 */
+	private SendResult send(List<Matched> bundle, String title, String body, LocalDateTime now, boolean test) {
+		DueTarget first = bundle.getFirst().target();
+		NotificationMessage message = new NotificationMessage(first.email(), first.nickname(), title, body);
 		NotificationChannel used;
-		try {
-			used = dispatcher.dispatch(target.channel(), message);
-		} catch (RuntimeException e) {
-			String reason = e.getClass().getSimpleName() + ": " + e.getMessage();
-			log.warn("[알림] 구독 {} 발송 실패: {}", target.subscriptionId(), reason);
-			historyService.record(target, target.channel(), title + "\n" + body, false, reason, test, now);
-			return new SendResult(false, target.channel(), reason);
+		String failReason = null;
+		if (first.channel() == NotificationChannel.EMAIL && !first.emailVerified()) {
+			// 이메일 인증 전에 만든 EMAIL 구독(기능 추가 전 데이터 등)은 보내지 않고 실패로 기록
+			used = NotificationChannel.EMAIL;
+			failReason = "이메일 미인증: 내 정보에서 이메일 인증을 완료해 주세요.";
+		} else {
+			try {
+				used = dispatcher.dispatch(first.channel(), message);
+			} catch (RuntimeException e) {
+				used = first.channel();
+				failReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+				log.warn("[알림] 구독 {} 발송 실패: {}",
+					bundle.stream().map(m -> m.target().subscriptionId()).toList(), failReason);
+			}
 		}
-		historyService.record(target, used, title + "\n" + body, true, null, test, now);
-		return new SendResult(true, used, null);
+		boolean success = failReason == null;
+		for (Matched m : bundle) {
+			// 이력은 구독마다: 묶음이면 그 구독(지역) 부분만 남겨서 이력 화면에서 지역별로 볼 수 있게
+			String historyMessage = bundle.size() == 1 ? title + "\n" + body
+				: m.decision().title() + "\n" + m.decision().body();
+			historyService.record(m.target(), used, historyMessage, success, failReason, test, now, bundle.size());
+		}
+		return new SendResult(success, used, failReason);
 	}
 
-	enum Outcome { SENT, NOT_MATCHED, FAILED, SKIPPED, ERROR }
+	/** 판정에서 맞은 알림 1건 */
+	record Matched(DueTarget target, AlertDecision decision) {
+	}
+
+	record Message(String title, String body) {
+	}
 
 	private record SendResult(boolean success, NotificationChannel usedChannel, String failReason) {
 	}
@@ -152,29 +213,23 @@ public class NotificationService {
 		String failReason) {
 	}
 
-	/** 한 번 실행한 결과 (로그와 테스트 확인용) */
+	/**
+	 * 한 번 실행한 결과 (로그와 테스트 확인용).
+	 * sent/failed는 구독(알림) 수, messages는 실제로 나간 메시지 수 (묶음이면 여러 구독이 1통).
+	 */
 	public record RunResult(int total, int forecastCalls, int sent, int notMatched, int failed, int skipped,
-		int forecastFailed, int error) {
+		int forecastFailed, int error, int messages) {
 
-		static final RunResult EMPTY = new RunResult(0, 0, 0, 0, 0, 0, 0, 0);
+		static final RunResult EMPTY = new RunResult(0, 0, 0, 0, 0, 0, 0, 0, 0);
 	}
 
 	private static final class Counter {
 
-		int sent, notMatched, failed, skipped, forecastFailed, error;
-
-		void add(Outcome outcome) {
-			switch (outcome) {
-				case SENT -> sent++;
-				case NOT_MATCHED -> notMatched++;
-				case FAILED -> failed++;
-				case SKIPPED -> skipped++;
-				case ERROR -> error++;
-			}
-		}
+		int sent, notMatched, failed, skipped, forecastFailed, error, messages;
 
 		RunResult toResult(int total, int forecastCalls) {
-			return new RunResult(total, forecastCalls, sent, notMatched, failed, skipped, forecastFailed, error);
+			return new RunResult(total, forecastCalls, sent, notMatched, failed, skipped, forecastFailed, error,
+				messages);
 		}
 	}
 }
