@@ -100,9 +100,19 @@ public class EmailVerificationService {
 	public String verify(String rawToken) {
 		LocalDateTime now = LocalDateTime.now(clock);
 		return tx.execute(status -> {
-			EmailVerificationToken token = rawToken == null || rawToken.isBlank()
-				? null
-				: tokenRepository.findWithMemberByTokenHash(hash(rawToken)).orElse(null);
+			if (rawToken == null || rawToken.isBlank()) {
+				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
+			}
+			String tokenHash = hash(rawToken);
+			EmailVerificationToken found = tokenRepository.findWithMemberByTokenHash(tokenHash).orElse(null);
+			if (found == null) {
+				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
+			}
+			// 재발송(sendVerificationMail)과 같은 순서로 회원 행을 먼저 잠근다.
+			// 잠금을 기다리는 동안 재발송이 이 토큰을 지웠을 수 있으므로, 잠근 뒤 토큰을 다시 확인한다.
+			// (다시 확인하지 않으면 지워진 행을 UPDATE하려다 낙관적 락 예외 → 500)
+			memberRepository.findByIdForUpdate(found.getMember().getId());
+			EmailVerificationToken token = tokenRepository.findWithMemberByTokenHash(tokenHash).orElse(null);
 			if (token == null || token.isUsed()) {
 				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
 			}
