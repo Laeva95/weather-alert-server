@@ -23,3 +23,7 @@ rate-limit:
     capacity: 100000
   general:
     capacity: 100000
+
+# 정리 스케줄러는 테스트 중에 돌지 않게 (정리 로직은 DataCleanupServiceTest에서 직접 호출)
+cleanup:
+  enabled: false

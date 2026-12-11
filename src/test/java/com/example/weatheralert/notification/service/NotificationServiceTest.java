@@ -412,6 +412,67 @@ class NotificationServiceTest {
 			assertThat(second.total()).isEqualTo(1);
 			assertThat(second.sent()).isEqualTo(1);
 		}
+
+		@Test
+		@DisplayName("예보가 늦게 보낼 수 있는 시간(2시간) 내내 실패하면 마지막 실행에서 포기하고 실패 이력을 남긴다")
+		void 예보_계속_실패_포기() {
+			Long seoul = subscribe("07:00");
+			given(forecastService.getDailyForecast(anyLong(), any()))
+				.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));
+
+			// 08:59: 아직 다음 실행(09:00)에서 다시 시도할 수 있으므로 기록하지 않는다
+			// (대상 범위는 양 끝을 포함: 정각 09:00:00 실행의 범위는 07:00:00~09:00:00)
+			clock.set(TODAY.atTime(8, 59));
+			notificationService.sendDueNotifications();
+			assertThat(historyRepository.count()).isZero();
+			assertThat(lastSentDate(seoul)).isNull();
+
+			// 09:00: 다음 실행(09:01)부터는 대상에서 빠진다 → 마지막 기회에서 포기
+			clock.set(TODAY.atTime(9, 0));
+			RunResult last = notificationService.sendDueNotifications();
+			assertThat(last.forecastFailed()).isEqualTo(1);
+			assertThat(lastSentDate(seoul)).isEqualTo(TODAY);
+			assertThat(historyRepository.findAll()).singleElement().satisfies(history -> {
+				assertThat(history.getSubscriptionId()).isEqualTo(seoul);
+				assertThat(history.isSuccess()).isFalse();
+				assertThat(history.getFailReason()).isEqualTo(NotificationService.FORECAST_FAILED_REASON);
+			});
+
+			// 09:01: 대상 범위 밖 + 오늘 처리 완료 (이력도 한 번만)
+			clock.set(TODAY.atTime(9, 1));
+			assertThat(notificationService.sendDueNotifications().total()).isZero();
+			assertThat(historyRepository.count()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("실제 스케줄러처럼 정각보다 조금 늦게 실행되면 08:59 실행이 마지막 기회 (09:00 실행의 범위에서 07:00이 빠지므로)")
+		void 예보_계속_실패_포기_밀리초() {
+			Long seoul = subscribe("07:00");
+			given(forecastService.getDailyForecast(anyLong(), any()))
+				.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));
+
+			clock.set(TODAY.atTime(8, 59, 0, 5_000_000)); // 08:59:00.005
+			notificationService.sendDueNotifications();
+			assertThat(lastSentDate(seoul)).isEqualTo(TODAY);
+			assertThat(historyRepository.count()).isEqualTo(1);
+		}
+
+		@Test
+		@DisplayName("자정 직전(23:59) 실행은 오늘 알림의 마지막 기회: 예보 실패면 바로 실패 이력")
+		void 자정_직전_포기() {
+			Long late = subscribe("23:30");
+			given(forecastService.getDailyForecast(anyLong(), any()))
+				.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));
+
+			clock.set(TODAY.atTime(23, 58));
+			notificationService.sendDueNotifications();
+			assertThat(historyRepository.count()).isZero();
+
+			clock.set(TODAY.atTime(23, 59));
+			notificationService.sendDueNotifications();
+			assertThat(lastSentDate(late)).isEqualTo(TODAY);
+			assertThat(historyRepository.count()).isEqualTo(1);
+		}
 	}
 
 	@Test

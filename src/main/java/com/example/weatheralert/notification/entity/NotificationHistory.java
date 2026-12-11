@@ -29,7 +29,9 @@ import lombok.NoArgsConstructor;
  */
 @Entity
 @Table(name = "notification_history", indexes = {
-	@Index(name = "idx_history_member_sent", columnList = "member_id, sent_at")
+	@Index(name = "idx_history_member_sent", columnList = "member_id, sent_at"),
+	// 정리 스케줄러: 보관 기간이 지난 이력 찾기 (sent_at만으로 조회하므로 위 인덱스를 쓸 수 없다)
+	@Index(name = "idx_history_sent", columnList = "sent_at")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

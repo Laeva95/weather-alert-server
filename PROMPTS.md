@@ -196,6 +196,7 @@ Phase 7을 진행해줘: 품질 정리와 배포 준비.
 2. 로깅 정리: 요청 ID(MDC), 외부 API 호출 소요 시간 로그.
 3. Actuator: health, info만 노출. 기상청 API 상태를 보여주는 커스텀 HealthIndicator(선택).
 4. prod 프로파일 초안: MySQL 설정, Flyway 도입(현재 스키마를 V1 마이그레이션으로), ddl-auto validate.
+   프록시(Nginx 등) 뒤 배포를 위해 server.forward-headers-strategy 설정 (호출 횟수 제한이 실제 사용자 IP를 쓰도록).
 5. Dockerfile(멀티 스테이지)과 로컬 MySQL용 docker-compose.yml.
 6. README.md: 프로젝트 소개, 실행 방법, 환경변수 목록, 기술 스택, 구조도.
 ```

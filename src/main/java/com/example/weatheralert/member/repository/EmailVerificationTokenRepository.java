@@ -1,6 +1,7 @@
 package com.example.weatheralert.member.repository;
 
 import com.example.weatheralert.member.entity.EmailVerificationToken;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -20,4 +21,9 @@ public interface EmailVerificationTokenRepository extends JpaRepository<EmailVer
 	@Modifying
 	@Query("delete from EmailVerificationToken t where t.member.id = :memberId and t.usedAt is null")
 	int deleteUnusedByMemberId(@Param("memberId") Long memberId);
+
+	/** 정리 스케줄러: 만료 시각이 기준보다 이전인 토큰 삭제 (사용 여부와 관계없이) */
+	@Modifying
+	@Query("delete from EmailVerificationToken t where t.expiresAt < :before")
+	int deleteExpiredBefore(@Param("before") LocalDateTime before);
 }

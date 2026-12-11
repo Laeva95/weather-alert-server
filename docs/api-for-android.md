@@ -45,7 +45,7 @@ API 호출: Authorization: Bearer {accessToken}
 | PUT | `/api/v1/subscriptions/{id}` | Bearer | 알림 수정 (전체 값) | 200 |
 | PATCH | `/api/v1/subscriptions/{id}/enabled` | Bearer | 켜기/끄기 | 200 |
 | DELETE | `/api/v1/subscriptions/{id}` | Bearer | 삭제 | 204 |
-| GET | `/api/v1/notifications?page=0&size=20` | Bearer | 발송 이력 (최신순, size 최대 50) | 200 페이지 |
+| GET | `/api/v1/notifications?page=0&size=20` | Bearer | 발송 이력 (최신순, size 최대 50, 최근 30일만 보관) | 200 페이지 |
 
 ## 3. 요청/응답 예시
 

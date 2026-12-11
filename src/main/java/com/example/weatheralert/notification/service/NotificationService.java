@@ -38,6 +38,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class NotificationService {
 
+	static final String FORECAST_FAILED_MESSAGE = "[날씨 알림] 예보를 가져오지 못해 오늘 알림을 보내지 못했습니다.";
+	static final String FORECAST_FAILED_REASON = "기상청 예보 조회 실패 (알림 시각부터 계속 실패)";
+
 	private final NotificationTargetService targetService;
 	private final NotificationHistoryService historyService;
 	private final ForecastService forecastService;
@@ -71,10 +74,14 @@ public class NotificationService {
 			try {
 				forecast = forecastService.getDailyForecast(group.getFirst().regionId(), key.date());
 			} catch (RuntimeException e) {
-				// 처리 선점(claim) 전이므로 다음 실행(1분 뒤)에 다시 시도된다
+				// 처리 선점(claim) 전이므로 다음 실행(1분 뒤)에 다시 시도된다.
+				// 단, 다음 실행부터 대상에서 빠지는(늦게 보낼 수 있는 시간이 끝난) 구독은 여기서 포기하고 실패 이력을 남긴다.
 				log.warn("[알림] 예보 조회 실패, 다음 실행에서 재시도: 격자({}, {}) {} / {}건 / {}",
 					key.nx(), key.ny(), key.date(), group.size(), e.getMessage());
 				counter.forecastFailed += group.size();
+				group.stream()
+					.filter(target -> isLastChance(target, now))
+					.forEach(target -> giveUp(target, today, now));
 				return;
 			}
 			for (DueTarget target : group) {
@@ -124,6 +131,40 @@ public class NotificationService {
 			result.total(), result.forecastCalls(), result.sent(), result.messages(), result.notMatched(),
 			result.failed(), result.skipped(), result.forecastFailed(), result.error());
 		return result;
+	}
+
+	/**
+	 * 이번이 이 구독을 보낼 마지막 실행인가? (다음 실행(1분 뒤)의 대상 범위에서 빠지면 마지막)
+	 * 대상 범위 계산(sendDueNotifications의 from)과 같은 규칙을 1분 뒤 시각으로 적용한다.
+	 * 다음 실행이 다음 날이면 오늘 알림은 모두 마지막이다.
+	 */
+	boolean isLastChance(DueTarget target, LocalDateTime now) {
+		LocalDateTime nextRun = now.plusMinutes(1);
+		if (!nextRun.toLocalDate().equals(now.toLocalDate())) {
+			return true;
+		}
+		LocalDateTime nextCatchUpStart = nextRun.minusMinutes(properties.catchUpMinutes());
+		LocalTime nextFrom = nextCatchUpStart.toLocalDate().isBefore(nextRun.toLocalDate())
+			? LocalTime.MIN : nextCatchUpStart.toLocalTime();
+		return target.notifyTime().isBefore(nextFrom);
+	}
+
+	/**
+	 * 예보를 끝내 못 가져와 오늘 알림을 포기한다. 선점(claim)해서 오늘 처리 완료로 표시하고,
+	 * 사용자가 "왜 안 왔는지" 알 수 있도록 실패 이력을 남긴다. (기록 없이 사라지지 않게)
+	 */
+	private void giveUp(DueTarget target, LocalDate today, LocalDateTime now) {
+		try {
+			if (!targetService.claim(target.subscriptionId(), today)) {
+				return; // 다른 실행이 이미 처리함
+			}
+			historyService.record(target, target.channel(), FORECAST_FAILED_MESSAGE, false,
+				FORECAST_FAILED_REASON, false, now, 1);
+			log.warn("[알림] 구독 {}: 예보를 {}분 동안 가져오지 못해 오늘 알림을 포기하고 실패로 기록",
+				target.subscriptionId(), properties.catchUpMinutes());
+		} catch (RuntimeException e) {
+			log.error("[알림] 구독 {} 포기 기록 중 오류", target.subscriptionId(), e);
+		}
 	}
 
 	/**

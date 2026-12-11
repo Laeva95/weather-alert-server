@@ -144,3 +144,12 @@ rate-limit:
   general:
     capacity: 60
     period: 1m
+
+---
+# ===== 오래된 데이터 정리 (매일 03:30, DataCleanupScheduler) =====
+cleanup:
+  enabled: true
+  # 발송 이력 보관 기간 (내 알림 이력 화면/API에는 이 기간만 보인다)
+  history-retention: 30d
+  # 만료된 이메일 인증 토큰을 남겨 두는 기간 (그동안 옛 링크는 "만료된 링크"로 안내)
+  verification-token-grace: 7d
