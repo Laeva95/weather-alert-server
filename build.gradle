@@ -32,6 +32,10 @@ dependencies {
 	implementation libs.caffeine
 	// 메일 발송 (JavaMailSender). MAIL_USERNAME/MAIL_PASSWORD가 있을 때만 EmailNotificationSender가 켜진다
 	implementation libs.spring.boot.starter.mail
+	// JWT 발급/검증: Spring Security 공식 리소스 서버(Nimbus JOSE). Boot가 버전을 관리하고 BearerToken 필터를 그대로 쓸 수 있다
+	implementation libs.spring.boot.starter.security.oauth2.resource.server
+	// API 문서(Swagger UI). Boot 4는 springdoc 3.x만 동작
+	implementation libs.springdoc.openapi.starter.webmvc.ui
 
 	// H2 콘솔: Boot 4에서는 H2 드라이버만으로는 /h2-console이 동작하지 않는다
 	implementation libs.spring.boot.h2console

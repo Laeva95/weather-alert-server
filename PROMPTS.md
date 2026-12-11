@@ -182,6 +182,7 @@ Phase 6을 진행해줘: 안드로이드 앱이 쓸 /api/v1 REST API와 JWT 인�
 4. springdoc-openapi 3.x 추가: Swagger UI에 Bearer 인증 버튼, 각 API 설명과 예시. /swagger-ui.html은 local에서만 공개.
 5. 테스트: 토큰 없이 401, 만료 토큰, 재발급, 다른 사용자 리소스 접근 403, 웹 세션 로그인이 여전히 정상 동작하는지.
 6. 앱 개발용 API 명세 요약을 docs/api-for-android.md로 만들어줘 (엔드포인트, 요청/응답 예시, 에러 code 목록).
+(추가) API 호출 횟수 제한: 토큰 버킷, 인증 API는 IP당 분당 10회, 그 외는 회원(없으면 IP)당 분당 60회, 초과 시 429 + Retry-After.
 ```
 
 ---

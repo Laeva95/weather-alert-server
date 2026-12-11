@@ -9,8 +9,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** 예보 조회 API (인증 불필요). */
+@Tag(name = "공개", description = "로그인 없이 호출 가능")
+@SecurityRequirements
 @RestController
 @RequestMapping("/api/v1/forecasts")
 @RequiredArgsConstructor

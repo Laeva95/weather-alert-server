@@ -78,6 +78,12 @@ public class SubscriptionService {
 		return subscription.isEnabled();
 	}
 
+	/** 켜기/끄기를 원하는 상태로 지정 (API용. 웹 화면은 toggle) */
+	@Transactional
+	public void changeEnabled(Long memberId, Long subscriptionId, boolean enabled) {
+		findOwned(memberId, subscriptionId).changeEnabled(enabled);
+	}
+
 	@Transactional
 	public void delete(Long memberId, Long subscriptionId) {
 		subscriptionRepository.delete(findOwned(memberId, subscriptionId));

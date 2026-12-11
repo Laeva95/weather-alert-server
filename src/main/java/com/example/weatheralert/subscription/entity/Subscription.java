@@ -113,6 +113,10 @@ public class Subscription {
 		this.channel = channel;
 	}
 
+	public void changeEnabled(boolean enabled) {
+		this.enabled = enabled;
+	}
+
 	public void toggle() {
 		this.enabled = !this.enabled;
 	}

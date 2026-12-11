@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationHistoryService {
 
 	public static final int PAGE_SIZE = 20;
+	public static final int MAX_PAGE_SIZE = 50;
 
 	private final NotificationHistoryRepository historyRepository;
 	private final MemberRepository memberRepository;
@@ -35,7 +36,12 @@ public class NotificationHistoryService {
 
 	/** 내 발송 이력, 최신순. page는 0부터 */
 	public Page<NotificationHistoryResponse> findMyHistories(Long memberId, int page) {
-		PageRequest pageable = PageRequest.of(Math.max(page, 0), PAGE_SIZE,
+		return findMyHistories(memberId, page, PAGE_SIZE);
+	}
+
+	/** size는 1~MAX_PAGE_SIZE로 제한 (한 번에 너무 많이 요청하지 못하게) */
+	public Page<NotificationHistoryResponse> findMyHistories(Long memberId, int page, int size) {
+		PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE),
 			Sort.by(Sort.Order.desc("sentAt"), Sort.Order.desc("id")));
 		return historyRepository.findByMemberId(memberId, pageable).map(NotificationHistoryResponse::from);
 	}

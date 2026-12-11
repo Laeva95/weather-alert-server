@@ -1,5 +1,6 @@
 package com.example.weatheralert.global.error;
 
+import java.util.Map;
 import lombok.Getter;
 
 /**
@@ -23,6 +24,11 @@ public class BusinessException extends RuntimeException {
 		super(detail);
 		this.errorCode = errorCode;
 		this.detail = detail;
+	}
+
+	/** 앱이 쓸 추가 정보 (ProblemDetail에 필드로 붙는다). 예: 중복 알림의 기존 id */
+	public Map<String, Object> getProperties() {
+		return Map.of();
 	}
 
 	/** 사용자 메시지와 로그 메시지를 분리할 때 사용 (예: 외부 API 오류) */

@@ -1,5 +1,6 @@
 package com.example.weatheralert.member.service;
 
+import com.example.weatheralert.global.security.TokenHashes;
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.error.ErrorCode;
 import com.example.weatheralert.member.entity.EmailVerificationToken;
@@ -7,14 +8,8 @@ import com.example.weatheralert.member.entity.Member;
 import com.example.weatheralert.member.mail.VerificationMailSender;
 import com.example.weatheralert.member.repository.EmailVerificationTokenRepository;
 import com.example.weatheralert.member.repository.MemberRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,8 +28,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Service
 public class EmailVerificationService {
-
-	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final EmailVerificationTokenRepository tokenRepository;
 	private final MemberRepository memberRepository;
@@ -122,18 +115,11 @@ public class EmailVerificationService {
 
 	/** 32바이트(256비트) 무작위 값 → URL에 그대로 쓸 수 있는 Base64 (43자) */
 	private static String newRawToken() {
-		byte[] bytes = new byte[32];
-		RANDOM.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		return TokenHashes.randomToken();
 	}
 
 	static String hash(String rawToken) {
-		try {
-			byte[] digest = MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
-			return HexFormat.of().formatHex(digest);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+		return TokenHashes.sha256(rawToken);
 	}
 
 	private record Mail(String email, String nickname) {
