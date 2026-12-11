@@ -49,10 +49,19 @@ public class AuthService {
 		return issueTokens(member);
 	}
 
+	/** 만료로 거절할 때도 토큰 삭제는 커밋되도록 BusinessException에는 롤백하지 않는다 */
+	@Transactional(noRollbackFor = BusinessException.class)
 	public TokenResponse refresh(String rawRefreshToken) {
-		RefreshToken stored = refreshTokenRepository.findWithMemberByTokenHash(TokenHashes.sha256(rawRefreshToken))
+		String tokenHash = TokenHashes.sha256(rawRefreshToken);
+		RefreshToken stored = refreshTokenRepository.findWithMemberByTokenHash(tokenHash)
 			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
-		refreshTokenRepository.delete(stored); // 한 번 쓴 Refresh Token은 버린다 (만료됐어도 정리)
+		// 한 번 쓴 Refresh Token은 버린다 (만료됐어도 정리).
+		// 같은 토큰으로 동시에 두 요청이 오면 둘 다 위 조회에 성공할 수 있다.
+		// 조건부 DELETE는 먼저 지운 쪽만 1행을 지우므로, 0행이면 "이미 쓰인 토큰"으로 보고 거절한다.
+		// (엔티티 delete는 0행일 때 낙관적 락 예외 → 500이 되므로 쓰지 않는다)
+		if (refreshTokenRepository.deleteByTokenHash(tokenHash) == 0) {
+			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+		}
 		if (stored.isExpired(LocalDateTime.now(clock))) {
 			throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
 		}

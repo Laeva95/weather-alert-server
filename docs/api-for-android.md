@@ -23,7 +23,7 @@ API 호출: Authorization: Bearer {accessToken}
 ```
 
 - refreshToken은 **한 번 쓰면 바뀝니다**(rotation). 재발급 응답의 새 값을 꼭 저장하세요.
-- 동시에 여러 요청이 401을 받아도 재발급은 **한 번만** 하도록 앱에서 잠금(Mutex)을 거세요. 같은 refreshToken으로 두 번 재발급하면 두 번째는 실패합니다.
+- 동시에 여러 요청이 401을 받아도 재발급은 **한 번만** 하도록 앱에서 잠금(Mutex)을 거세요. 같은 refreshToken으로 두 번 재발급하면(동시에 보내도) 하나만 성공하고 나머지는 401 `INVALID_REFRESH_TOKEN`입니다. 이 경우 로그인이 풀리므로 잠금이 필요합니다.
 - `/api/v1/auth/**`는 Authorization 헤더를 무시합니다. 만료된 토큰이 붙어 있어도 됩니다.
 - OkHttp를 쓴다면 `Interceptor`(헤더 추가) + `Authenticator`(401 시 재발급)가 일반적인 구성입니다.
 
@@ -144,9 +144,10 @@ PATCH /api/v1/subscriptions/5/enabled
 | 403 | EMAIL_NOT_VERIFIED | EMAIL 채널은 이메일 인증 후 |
 | 403 | ACCESS_DENIED | 권한 부족 |
 | 404 | SUBSCRIPTION_NOT_FOUND | 없거나 다른 회원의 알림 |
-| 404 | REGION_NOT_FOUND / MEMBER_NOT_FOUND / NOT_FOUND | 없는 리소스 |
+| 404 | REGION_NOT_FOUND / MEMBER_NOT_FOUND | 없는 리소스 |
+| 404 | NOT_FOUND | 없는 API 경로 (토큰이 없으면 401이 먼저) |
 | 404 | FORECAST_NOT_AVAILABLE | 해당 날짜 예보 없음 |
-| 405 | METHOD_NOT_ALLOWED | 잘못된 HTTP 메서드 |
+| 405 | METHOD_NOT_ALLOWED | 잘못된 HTTP 메서드 (`Allow` 헤더에 쓸 수 있는 메서드) |
 | 409 | DUPLICATE_EMAIL | 이미 가입된 이메일 |
 | 409 | DUPLICATE_SUBSCRIPTION | 같은 지역·시각·채널 알림 있음 (`existingSubscriptionId`) |
 | 409 | EMAIL_ALREADY_VERIFIED | 이미 인증됨 |
