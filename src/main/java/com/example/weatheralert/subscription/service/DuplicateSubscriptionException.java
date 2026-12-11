@@ -18,6 +18,7 @@ public class DuplicateSubscriptionException extends BusinessException {
 
 	@Override
 	public Map<String, Object> getProperties() {
-		return Map.of("existingSubscriptionId", existingSubscriptionId);
+		// 동시 등록에서 DB 제약으로 막혔는데 기존 id를 못 찾은 경우(그 사이 삭제 등)에는 id 없이 응답
+		return existingSubscriptionId == null ? Map.of() : Map.of("existingSubscriptionId", existingSubscriptionId);
 	}
 }

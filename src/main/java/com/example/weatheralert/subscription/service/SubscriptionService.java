@@ -16,9 +16,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 알림 구독 CRUD. 모든 메서드는 memberId(로그인한 회원)를 받아 "본인 구독"만 다룬다.
@@ -33,6 +37,7 @@ public class SubscriptionService {
 	private final MemberRepository memberRepository;
 	private final RegionService regionService;
 	private final Clock clock;
+	private final TransactionTemplate transactionTemplate;
 
 	public List<SubscriptionResponse> findMySubscriptions(Long memberId) {
 		return subscriptionRepository.findAllWithRegionByMemberId(memberId).stream()
@@ -54,7 +59,7 @@ public class SubscriptionService {
 		Subscription subscription = Subscription.create(member, region, command.notifyTime(),
 			command.rainProbabilityThreshold(), command.minTempBelow(), command.maxTempAbove(),
 			command.channel(), LocalDateTime.now(clock));
-		return subscriptionRepository.save(subscription).getId();
+		return saveCheckingDuplicate(memberId, command, null, () -> subscriptionRepository.saveAndFlush(subscription)).getId();
 	}
 
 	@Transactional
@@ -68,6 +73,10 @@ public class SubscriptionService {
 		// 변경 감지(dirty checking): 엔티티 값만 바꾸면 트랜잭션 커밋 시 UPDATE가 나간다. save() 불필요.
 		subscription.update(region, command.notifyTime(), command.rainProbabilityThreshold(),
 			command.minTempBelow(), command.maxTempAbove(), command.channel());
+		saveCheckingDuplicate(memberId, command, subscriptionId, () -> {
+			subscriptionRepository.flush(); // 제약 위반을 여기서 확인하려고 커밋 전에 UPDATE를 보낸다
+			return subscription;
+		});
 	}
 
 	/** 켜기/끄기 전환. 바뀐 상태(true = 켜짐)를 돌려준다. */
@@ -113,6 +122,32 @@ public class SubscriptionService {
 			.ifPresent(existingId -> {
 				throw new DuplicateSubscriptionException(existingId);
 			});
+	}
+
+	/**
+	 * 저장(INSERT/UPDATE)을 바로 DB에 보내고, 유니크 제약에 걸리면 중복 알림(409)으로 바꾼다.
+	 * checkDuplicate는 동시에 같은 요청이 두 번 오면(버튼 두 번 클릭) 둘 다 통과할 수 있어서, DB 제약이 최종 방어선이다.
+	 *
+	 * <p>제약 위반 뒤의 현재 트랜잭션(영속성 컨텍스트)은 더 쓰면 안 되므로,
+	 * 먼저 저장된 알림의 id는 새 트랜잭션(REQUIRES_NEW)에서 찾는다. 먼저 저장한 쪽은 이미 커밋돼 있어 보인다.
+	 */
+	private Subscription saveCheckingDuplicate(Long memberId, SubscriptionCommand command, Long excludeId,
+		Supplier<Subscription> save) {
+		try {
+			return save.get();
+		} catch (DataIntegrityViolationException e) {
+			throw new DuplicateSubscriptionException(findDuplicateIdInNewTransaction(memberId, command, excludeId));
+		}
+	}
+
+	private Long findDuplicateIdInNewTransaction(Long memberId, SubscriptionCommand command, Long excludeId) {
+		TransactionTemplate newTransaction = new TransactionTemplate(transactionTemplate.getTransactionManager());
+		newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		newTransaction.setReadOnly(true);
+		LocalTime notifyTime = command.notifyTime().truncatedTo(ChronoUnit.MINUTES);
+		return newTransaction.execute(status -> subscriptionRepository
+			.findDuplicateIds(memberId, command.regionId(), notifyTime, command.channel(), excludeId)
+			.stream().findFirst().orElse(null));
 	}
 
 	private Subscription findOwned(Long memberId, Long subscriptionId) {

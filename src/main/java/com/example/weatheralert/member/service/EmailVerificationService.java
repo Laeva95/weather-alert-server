@@ -68,7 +68,9 @@ public class EmailVerificationService {
 		String rawToken = newRawToken();
 
 		Mail mail = tx.execute(status -> {
-			Member member = memberRepository.findById(memberId)
+			// 회원 행을 잠근다: 동시에 여러 번 요청해도 한 번에 하나씩 "최근 발송 시각 확인 → 토큰 저장"을 하게 해서,
+			// 1분 간격 제한을 둘 다 통과해 메일이 여러 통 나가는 것을 막는다. (메일 발송은 잠금이 풀린 뒤 트랜잭션 밖에서)
+			Member member = memberRepository.findByIdForUpdate(memberId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 			if (member.isEmailVerified()) {
 				throw new BusinessException(ErrorCode.EMAIL_ALREADY_VERIFIED);

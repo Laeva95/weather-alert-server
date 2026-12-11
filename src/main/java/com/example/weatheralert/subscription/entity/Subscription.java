@@ -16,6 +16,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -35,7 +36,12 @@ import lombok.NoArgsConstructor;
  * </ul>
  */
 @Entity
-@Table(name = "subscription", indexes = {
+@Table(name = "subscription",
+	// 중복 알림 방지의 최종 방어선: 서비스의 중복 확인(조회)은 동시에 두 요청이 오면 둘 다 통과할 수 있다
+	// (버튼 두 번 클릭 등). DB 제약은 동시에 와도 하나만 저장되게 보장한다. → SubscriptionService.saveCheckingDuplicate
+	uniqueConstraints = @UniqueConstraint(name = "uk_subscription_member_region_time_channel",
+		columnNames = {"member_id", "region_id", "notify_time", "channel"}),
+	indexes = {
 	@Index(name = "idx_subscription_member", columnList = "member_id"),
 	// Phase 5 스케줄러: "켜져 있고 알림 시각이 된 구독" 조회용
 	@Index(name = "idx_subscription_enabled_time", columnList = "enabled, notify_time")
