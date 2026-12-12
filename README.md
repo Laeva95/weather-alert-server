@@ -111,7 +111,7 @@ docker compose up -d --build
 JWT_SECRET 만들기 (PowerShell):
 
 ```powershell
-[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
 ## 운영 확인

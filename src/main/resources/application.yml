@@ -194,6 +194,10 @@ spring:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:weather_alert}?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul
     username: ${DB_USERNAME:weather}
     password: ${DB_PASSWORD:}
+    hikari:
+      # MySQL 기본값(REPEATABLE READ)은 행 사이의 빈틈까지 잠가서(gap lock), 같은 토큰을 동시에 재발급하면 데드락(500)이 났다.
+      # H2 기본값과 같은 READ COMMITTED로 맞춰서 개발/운영의 동작도 같게 한다
+      transaction-isolation: TRANSACTION_READ_COMMITTED
   jpa:
     hibernate:
       # 스키마는 Flyway가 만든다. Hibernate는 엔티티와 테이블이 맞는지 검사만 (다르면 시작 실패)

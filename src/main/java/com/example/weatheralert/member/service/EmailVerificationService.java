@@ -98,20 +98,24 @@ public class EmailVerificationService {
 
 	/** 링크의 토큰으로 인증. 성공하면 인증된 이메일 주소를 돌려준다. */
 	public String verify(String rawToken) {
+		if (rawToken == null || rawToken.isBlank()) {
+			throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
+		}
 		LocalDateTime now = LocalDateTime.now(clock);
+		String tokenHash = hash(rawToken);
+
+		// 누구의 토큰인지만 먼저 알아낸다. 반드시 아래 트랜잭션 "밖에서" 조회한다:
+		// MySQL(REPEATABLE READ)은 트랜잭션의 첫 조회 시점으로 데이터를 고정(스냅샷)하므로,
+		// 안에서 먼저 조회하면 잠근 뒤 다시 조회해도 재발송이 지운 토큰이 그대로 보인다.
+		Long memberId = tokenRepository.findWithMemberByTokenHash(tokenHash)
+			.map(found -> found.getMember().getId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN));
+
 		return tx.execute(status -> {
-			if (rawToken == null || rawToken.isBlank()) {
-				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
-			}
-			String tokenHash = hash(rawToken);
-			EmailVerificationToken found = tokenRepository.findWithMemberByTokenHash(tokenHash).orElse(null);
-			if (found == null) {
-				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
-			}
 			// 재발송(sendVerificationMail)과 같은 순서로 회원 행을 먼저 잠근다.
-			// 잠금을 기다리는 동안 재발송이 이 토큰을 지웠을 수 있으므로, 잠근 뒤 토큰을 다시 확인한다.
-			// (다시 확인하지 않으면 지워진 행을 UPDATE하려다 낙관적 락 예외 → 500)
-			memberRepository.findByIdForUpdate(found.getMember().getId());
+			// 잠금을 기다리는 동안 재발송이 이 토큰을 지웠을 수 있으므로, 잠근 뒤 토큰을 확인한다.
+			// (확인하지 않으면 지워진 행을 UPDATE하려다 낙관적 락 예외 → 500)
+			memberRepository.findByIdForUpdate(memberId);
 			EmailVerificationToken token = tokenRepository.findWithMemberByTokenHash(tokenHash).orElse(null);
 			if (token == null || token.isUsed()) {
 				throw new BusinessException(ErrorCode.INVALID_VERIFICATION_TOKEN);
