@@ -203,4 +203,27 @@ class ForecastServiceTest {
 
 		verify(client, times(2)).getVillageForecast(anyInt(), anyInt(), any());
 	}
+
+	@Test
+	@DisplayName("볼 수 있는 날짜: 오늘(지난 시간이 빠져도 포함)부터 하루가 온전히 있는 날까지. 0시만 있는 마지막 날은 제외")
+	void 볼_수_있는_날짜() {
+		// 오늘 21시부터 사흘 뒤 0시까지 (76시간): 사흘 뒤 다음 날은 0시 하나뿐
+		givenItems(ForecastFixtures.hourlyItems(TODAY.atTime(21, 0), 3 + 72 + 1));
+
+		assertThat(serviceAt(TODAY.atTime(20, 30)).getAvailableDates(1L))
+			.containsExactly(TODAY, TOMORROW, TODAY.plusDays(2), TODAY.plusDays(3));
+	}
+
+	@Test
+	@DisplayName("볼 수 있는 날짜: 먼 날이 3시간 간격(0, 3, ... 21시)이어도 포함, 23:10 이후에는 내일부터")
+	void 볼_수_있는_날짜_경계() {
+		List<KmaForecastItem> items = new ArrayList<>(ForecastFixtures.hourlyItems(TOMORROW.atTime(0, 0), 24));
+		for (int h = 0; h < 24; h += 3) {
+			items.add(ForecastFixtures.item("TMP", TODAY.plusDays(2), "%02d00".formatted(h), "5"));
+		}
+		givenItems(items);
+
+		assertThat(serviceAt(TODAY.atTime(23, 10)).getAvailableDates(1L))
+			.containsExactly(TOMORROW, TODAY.plusDays(2));
+	}
 }

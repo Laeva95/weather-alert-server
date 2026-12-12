@@ -4,6 +4,7 @@ import com.example.weatheralert.forecast.dto.DailyForecast;
 import com.example.weatheralert.forecast.dto.HourlyForecasts;
 import com.example.weatheralert.forecast.service.ForecastService;
 import java.time.LocalDate;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,5 +41,11 @@ public class ForecastApiController {
 	@GetMapping("/hourly")
 	public HourlyForecasts hourly(@RequestParam Long regionId) {
 		return forecastService.getNext24Hours(regionId);
+	}
+
+	/** GET /api/v1/forecasts/dates?regionId=1 (하루 예보를 볼 수 있는 날짜 목록. 좌우 이동 범위) */
+	@GetMapping("/dates")
+	public List<LocalDate> dates(@RequestParam Long regionId) {
+		return forecastService.getAvailableDates(regionId);
 	}
 }

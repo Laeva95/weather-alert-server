@@ -184,6 +184,59 @@ class ForecastApiControllerTest {
 			.andExpect(status().isOk())
 			.andReturn().getResponse().getContentAsString();
 
-		assertThat(html).containsOnlyOnce("오늘 12월 8일").containsOnlyOnce("내일 12월 9일");
+		String table = html.substring(html.indexOf("<tbody>"), html.indexOf("</tbody>")); // 카드의 날짜는 빼고 표만
+		assertThat(table).containsOnlyOnce("오늘 12월 8일").containsOnlyOnce("내일 12월 9일");
+	}
+
+	/** 07시 기준: 오늘(12/8 06시~)부터 12/11 05시까지 → 온전한 날은 12/9, 12/10 */
+	private void givenThreeDays() {
+		given(kmaForecastClient.getVillageForecast(eq(60), eq(127), any()))
+			.willReturn(ForecastFixtures.hourlyItems(ForecastFixtures.DATE.atTime(6, 0), 72));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/forecasts/dates → 하루 예보를 볼 수 있는 날짜")
+	void 날짜_목록() throws Exception {
+		givenThreeDays();
+
+		mockMvc.perform(get("/api/v1/forecasts/dates").param("regionId", "1"))
+			.andExpect(status().isOk())
+			.andExpect(content().json("[\"2026-12-08\",\"2026-12-09\",\"2026-12-10\"]"));
+	}
+
+	@Test
+	@DisplayName("웹 미리보기 날짜 이동: 오늘은 이전 없음, 가운데는 양쪽, 마지막 날은 다음 없음")
+	void 날짜_이동() throws Exception {
+		givenThreeDays();
+
+		mockMvc.perform(get("/forecast").param("regionId", "1"))
+			.andExpect(model().attributeDoesNotExist("prevDate"))
+			.andExpect(model().attribute("nextDate", ForecastFixtures.DATE.plusDays(1)))
+			.andExpect(content().string(containsString("오늘 12월 8일 (화)")))
+			.andExpect(content().string(containsString("앞으로 24시간 예보")));
+
+		mockMvc.perform(get("/forecast").param("regionId", "1").param("date", "2026-12-09"))
+			.andExpect(model().attribute("prevDate", ForecastFixtures.DATE))
+			.andExpect(model().attribute("nextDate", ForecastFixtures.DATE.plusDays(2)))
+			.andExpect(content().string(containsString("내일 12월 9일 (수)")))
+			.andExpect(content().string(containsString("/forecast?regionId=1&amp;date=2026-12-10")))
+			.andExpect(content().string(containsString("시간별 예보")));
+
+		mockMvc.perform(get("/forecast").param("regionId", "1").param("date", "2026-12-10"))
+			.andExpect(model().attributeDoesNotExist("nextDate"))
+			.andExpect(content().string(containsString("모레 12월 10일 (목)")));
+	}
+
+	@Test
+	@DisplayName("웹 미리보기: 하루가 온전히 없는 날짜를 주소로 직접 열면 안내 문구")
+	void 날짜_범위_밖() throws Exception {
+		givenThreeDays();
+
+		for (String date : new String[] {"2026-12-07", "2026-12-11", "2027-01-01"}) {
+			mockMvc.perform(get("/forecast").param("regionId", "1").param("date", date))
+				.andExpect(status().isOk())
+				.andExpect(model().attributeDoesNotExist("forecast"))
+				.andExpect(content().string(containsString("해당 날짜의 예보가 아직 없습니다.")));
+		}
 	}
 }

@@ -16,6 +16,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +66,32 @@ public class ForecastService {
 			throw new BusinessException(ErrorCode.FORECAST_NOT_AVAILABLE);
 		}
 		return new HourlyForecasts(region.getId(), region.getFullName(), base.toLocalDateTime(), hourly);
+	}
+
+	/**
+	 * 하루 예보를 볼 수 있는 날짜들 (오늘부터, 빠른 순). 화면의 좌우 이동 범위.
+	 *
+	 * <p>며칠 뒤까지 있는지는 발표 시각마다 달라서(약 3~4일) 받은 데이터로 판단한다. 마지막 날은 0시 하나만 있는 경우가 있어,
+	 * 새벽(3시 이전)부터 밤(21시 이후)까지 있는 날만 넣는다. (먼 날짜는 3시간 간격일 수 있다)
+	 */
+	public List<LocalDate> getAvailableDates(Long regionId) {
+		Region region = regionService.getRegion(regionId);
+		List<KmaForecastItem> items = kmaForecastClient.getVillageForecast(region.getNx(), region.getNy(),
+			baseTimeCalculator.latest());
+		LocalDate today = LocalDate.now(clock);
+		Map<LocalDate, TreeSet<LocalTime>> timesByDate = items.stream()
+			.filter(item -> !item.forecastDate().isBefore(today))
+			.collect(Collectors.groupingBy(KmaForecastItem::forecastDate, TreeMap::new,
+				Collectors.mapping(KmaForecastItem::forecastTime, Collectors.toCollection(TreeSet::new))));
+		return timesByDate.entrySet().stream()
+			// 오늘은 지난 시간이 빠져 있는 것이 정상이라 그대로 넣는다
+			.filter(entry -> entry.getKey().equals(today) || coversWholeDay(entry.getValue()))
+			.map(Map.Entry::getKey)
+			.toList();
+	}
+
+	private static boolean coversWholeDay(TreeSet<LocalTime> times) {
+		return !times.first().isAfter(LocalTime.of(3, 0)) && !times.last().isBefore(LocalTime.of(21, 0));
 	}
 
 	/**

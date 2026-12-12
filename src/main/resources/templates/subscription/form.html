@@ -92,9 +92,9 @@
             </div>
         </div>
 
-        <!-- 선택한 지역의 오늘 예보 (서버가 렌더링한 HTML 조각을 받아 끼워 넣음) -->
+        <!-- 선택한 지역의 예보 (서버가 렌더링한 HTML 조각을 받아 끼워 넣음) -->
         <div class="col-12 col-lg-5">
-            <h2 class="h6 text-secondary">선택한 지역의 오늘 예보</h2>
+            <h2 class="h6 text-secondary">선택한 지역의 예보</h2>
             <div id="forecastPreview" class="text-secondary small">지역을 선택하면 오늘 예보를 보여드려요.</div>
         </div>
     </div>
@@ -108,21 +108,30 @@
         const target = document.getElementById('forecastPreview');
         const summaryUrl = /*[[@{/forecast/summary}]]*/ '/forecast/summary';
 
-        async function load() {
+        async function load(date) {
             if (!select.value) {
                 target.textContent = '지역을 선택하면 오늘 예보를 보여드려요.';
                 return;
             }
             target.textContent = '예보를 불러오는 중...';
             try {
-                const res = await fetch(summaryUrl + '?regionId=' + encodeURIComponent(select.value));
+                const params = new URLSearchParams({regionId: select.value});
+                if (date) params.set('date', date);
+                const res = await fetch(summaryUrl + '?' + params);
                 target.innerHTML = res.ok ? await res.text() : '<div class="alert alert-warning">예보를 불러오지 못했습니다.</div>';
             } catch (e) {
                 target.innerHTML = '<div class="alert alert-warning">예보를 불러오지 못했습니다.</div>';
             }
         }
 
-        select.addEventListener('change', load);
+        select.addEventListener('change', () => load());
+        // 카드의 좌우 화살표: 미리보기 화면으로 이동하면 입력하던 내용이 사라지므로, 카드만 바꿔 끼운다
+        target.addEventListener('click', e => {
+            const link = e.target.closest('[data-forecast-date]');
+            if (!link) return;
+            e.preventDefault();
+            load(link.dataset.forecastDate);
+        });
         load(); // 수정 화면처럼 처음부터 지역이 선택된 경우
     })();
 </script>
