@@ -158,34 +158,17 @@ class ForecastApiControllerTest {
 	}
 
 	@Test
-	@DisplayName("GET /api/v1/forecasts/hourly → 지금(07시)부터 24시간, 항목마다 날짜 포함. 로그인 불필요")
-	void 시간별_24시간() throws Exception {
-		given(kmaForecastClient.getVillageForecast(60, 127, EXPECTED_BASE))
-			.willReturn(ForecastFixtures.hourlyItems(ForecastFixtures.DATE.atTime(6, 0), 72));
+	@DisplayName("웹 미리보기: 표에는 선택한 날짜의 0~23시만 나온다")
+	void 미리보기_시간별_표() throws Exception {
+		givenThreeDays(); // 기온이 06시부터 0, 1, 2... → 내일은 18.0℃(0시)~41.0℃(23시)
 
-		mockMvc.perform(get("/api/v1/forecasts/hourly").param("regionId", "1"))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.regionName").value("서울특별시 종로구"))
-			.andExpect(jsonPath("$.baseDateTime").value("2026-12-08T05:00:00"))
-			.andExpect(jsonPath("$.hourly.length()").value(24))
-			.andExpect(jsonPath("$.hourly[0].date").value("2026-12-08"))
-			.andExpect(jsonPath("$.hourly[0].time").value("07:00:00"))
-			.andExpect(jsonPath("$.hourly[23].date").value("2026-12-09"))
-			.andExpect(jsonPath("$.hourly[23].time").value("06:00:00"));
-	}
-
-	@Test
-	@DisplayName("웹 미리보기: 날짜가 바뀌는 곳에 오늘/내일 구분 줄이 한 번씩")
-	void 미리보기_날짜_구분() throws Exception {
-		given(kmaForecastClient.getVillageForecast(eq(60), eq(127), any()))
-			.willReturn(ForecastFixtures.hourlyItems(ForecastFixtures.DATE.atTime(6, 0), 72));
-
-		String html = mockMvc.perform(get("/forecast").param("regionId", "1"))
+		String html = mockMvc.perform(get("/forecast").param("regionId", "1").param("date", "2026-12-09"))
 			.andExpect(status().isOk())
 			.andReturn().getResponse().getContentAsString();
 
-		String table = html.substring(html.indexOf("<tbody>"), html.indexOf("</tbody>")); // 카드의 날짜는 빼고 표만
-		assertThat(table).containsOnlyOnce("오늘 12월 8일").containsOnlyOnce("내일 12월 9일");
+		String table = html.substring(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
+		assertThat(table.split("<tr")).hasSize(1 + 24);
+		assertThat(table).contains("18.0℃", "41.0℃").doesNotContain("17.0℃", "42.0℃");
 	}
 
 	/** 07시 기준: 오늘(12/8 06시~)부터 12/11 05시까지 → 온전한 날은 12/9, 12/10 */
@@ -212,8 +195,7 @@ class ForecastApiControllerTest {
 		mockMvc.perform(get("/forecast").param("regionId", "1"))
 			.andExpect(model().attributeDoesNotExist("prevDate"))
 			.andExpect(model().attribute("nextDate", ForecastFixtures.DATE.plusDays(1)))
-			.andExpect(content().string(containsString("오늘 12월 8일 (화)")))
-			.andExpect(content().string(containsString("앞으로 24시간 예보")));
+			.andExpect(content().string(containsString("오늘 12월 8일 (화)")));
 
 		mockMvc.perform(get("/forecast").param("regionId", "1").param("date", "2026-12-09"))
 			.andExpect(model().attribute("prevDate", ForecastFixtures.DATE))

@@ -1,7 +1,6 @@
 package com.example.weatheralert.forecast.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
@@ -15,10 +14,6 @@ import com.example.weatheralert.forecast.client.KmaForecastClient;
 import com.example.weatheralert.forecast.client.KmaForecastItem;
 import com.example.weatheralert.forecast.client.KmaServerException;
 import com.example.weatheralert.forecast.dto.DailyForecast;
-import com.example.weatheralert.forecast.dto.HourlyForecast;
-import com.example.weatheralert.forecast.dto.HourlyForecasts;
-import com.example.weatheralert.global.error.BusinessException;
-import com.example.weatheralert.global.error.ErrorCode;
 import com.example.weatheralert.region.entity.Region;
 import com.example.weatheralert.region.service.RegionService;
 import java.time.Clock;
@@ -32,7 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 24시간 예보와 밤늦은 시각의 "오늘" 처리. 기상청 클라이언트는 Mock, 현재 시각은 테스트마다 고정. */
+/** 하루 전체 예보, 볼 수 있는 날짜, 밤늦은 시각의 "오늘" 처리. 기상청 클라이언트는 Mock, 현재 시각은 테스트마다 고정. */
 class ForecastServiceTest {
 
 	private static final LocalDate TODAY = LocalDate.of(2026, 12, 12);
@@ -59,54 +54,6 @@ class ForecastServiceTest {
 
 	private void givenItems(List<KmaForecastItem> items) {
 		given(client.getVillageForecast(anyInt(), anyInt(), any())).willReturn(items);
-	}
-
-	@Test
-	@DisplayName("21:30 → 오늘 21시부터 내일 20시까지 1시간 간격 24개 (지난 시간은 빼고, 자정을 넘어 이어진다)")
-	void 자정을_넘는_24시간() {
-		LocalDateTime firstHour = TODAY.atTime(18, 0); // 17시 발표라고 치고 18시부터 72시간
-		givenItems(ForecastFixtures.hourlyItems(firstHour, 72));
-
-		HourlyForecasts result = serviceAt(TODAY.atTime(21, 30)).getNext24Hours(1L);
-
-		List<LocalDateTime> expected = new ArrayList<>();
-		for (int i = 0; i < 24; i++) {
-			expected.add(TODAY.atTime(21, 0).plusHours(i));
-		}
-		assertThat(result.hourly()).extracting(h -> h.date().atTime(h.time())).isEqualTo(expected);
-		assertThat(result.hourly().getFirst().temperature()).isEqualTo(3.0); // 18시(0℃)부터 3시간 뒤
-		assertThat(result.hourly().getLast().date()).isEqualTo(TOMORROW);
-	}
-
-	@Test
-	@DisplayName("새 발표 직후(20:15)라 현재 시가 발표에 없으면 다음 시부터 24개")
-	void 발표_직후() {
-		givenItems(ForecastFixtures.hourlyItems(TODAY.atTime(21, 0), 72));
-
-		List<HourlyForecast> hourly = serviceAt(TODAY.atTime(20, 15)).getNext24Hours(1L).hourly();
-
-		assertThat(hourly).hasSize(24);
-		assertThat(hourly.getFirst().time()).isEqualTo(LocalTime.of(21, 0));
-	}
-
-	@Test
-	@DisplayName("TMN/TMX만 있는 시각은 시간별 예보로 치지 않는다")
-	void TMN_TMX_제외() {
-		List<KmaForecastItem> items = new ArrayList<>(ForecastFixtures.hourlyItems(TODAY.atTime(7, 0), 2));
-		items.add(ForecastFixtures.item("TMX", TODAY, "1500", "6.0"));
-		givenItems(items);
-
-		assertThat(serviceAt(TODAY.atTime(7, 0)).getNext24Hours(1L).hourly()).hasSize(2);
-	}
-
-	@Test
-	@DisplayName("앞으로의 예보가 하나도 없으면 FORECAST_NOT_AVAILABLE")
-	void 예보_없음() {
-		givenItems(List.of());
-
-		assertThatThrownBy(() -> serviceAt(TODAY.atTime(7, 0)).getNext24Hours(1L))
-			.isInstanceOfSatisfying(BusinessException.class,
-				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.FORECAST_NOT_AVAILABLE));
 	}
 
 	@Test

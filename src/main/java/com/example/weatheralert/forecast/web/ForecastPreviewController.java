@@ -51,7 +51,6 @@ public class ForecastPreviewController {
 		model.addAttribute("selectedRegionId", regionId);
 		if (regionId != null) {
 			addForecast(regionId, date, model);
-			addHourly(regionId, model);
 		}
 		return "forecast/preview";
 	}
@@ -74,28 +73,6 @@ public class ForecastPreviewController {
 			model.addAttribute("nextDate", index >= 0 && index < dates.size() - 1 ? dates.get(index + 1) : null);
 		} catch (BusinessException e) {
 			// 화면에서는 에러 페이지 대신 안내 문구로 보여준다
-			model.addAttribute("errorMessage", e.getDetail());
-		}
-	}
-
-	/**
-	 * 시간별 표 (미리보기 화면에만). 첫 날짜(오늘)를 보고 있으면 지금부터 24시간, 다른 날이면 그날 0~23시.
-	 * 요약이 실패했으면 같은 이유로 실패하므로 다시 조회하지 않는다.
-	 */
-	private void addHourly(Long regionId, Model model) {
-		if (!(model.getAttribute("forecast") instanceof DailyForecast forecast)) {
-			return;
-		}
-		model.addAttribute("today", LocalDate.now(clock));
-		if (model.getAttribute("prevDate") != null) {
-			model.addAttribute("hourlyTitle", "시간별 예보");
-			model.addAttribute("hours", forecast.hourly());
-			return;
-		}
-		try {
-			model.addAttribute("hours", forecastService.getNext24Hours(regionId).hourly());
-			model.addAttribute("hourlyTitle", "앞으로 24시간 예보");
-		} catch (BusinessException e) {
 			model.addAttribute("errorMessage", e.getDetail());
 		}
 	}

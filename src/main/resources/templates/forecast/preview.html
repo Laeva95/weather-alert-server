@@ -29,9 +29,9 @@
                 <div th:replace="~{forecast/summary :: card}"></div>
             </div>
 
-            <th:block th:if="${hours}">
-                <!-- 시간대별: 휴대폰에서는 표를 가로로 스크롤 -->
-                <h2 class="h6 text-secondary" th:text="${hourlyTitle}">앞으로 24시간 예보</h2>
+            <th:block th:if="${forecast}">
+                <!-- 선택한 날짜의 시간별 예보: 휴대폰에서는 표를 가로로 스크롤 -->
+                <h2 class="h6 text-secondary">시간별 예보</h2>
                 <div class="table-responsive bg-white rounded shadow-sm">
                     <table class="table table-sm table-hover align-middle mb-0 text-center text-nowrap">
                         <thead class="table-light">
@@ -41,13 +41,7 @@
                         </tr>
                         </thead>
                         <tbody>
-                        <th:block th:each="h, s : ${hours}">
-                        <!-- 날짜가 바뀌는 곳에 "12월 13일" 구분 줄 (첫 줄 포함). 오늘, 내일이면 앞에 표시 -->
-                        <tr th:if="${s.first or hours[s.index - 1].date != h.date}" class="table-secondary">
-                            <th colspan="8" scope="rowgroup" class="text-start small"
-                                th:text="${(h.date == today ? '오늘 ' : (h.date == today.plusDays(1) ? '내일 ' : '')) + #temporals.format(h.date, 'M월 d일')}">오늘 12월 12일</th>
-                        </tr>
-                        <tr>
+                        <tr th:each="h : ${forecast.hourly}">
                             <td th:text="${#temporals.format(h.time, 'HH:mm')}">06:00</td>
                             <td th:text="${h.sky.label}">맑음</td>
                             <td th:text="${h.temperature != null} ? ${h.temperature} + '℃' : '-'">-2.0℃</td>
@@ -57,7 +51,6 @@
                             <td th:text="${h.humidity != null} ? ${h.humidity} + '%' : '-'">70%</td>
                             <td th:text="${h.windSpeed != null} ? ${h.windSpeed} + 'm/s' : '-'">1.5m/s</td>
                         </tr>
-                        </th:block>
                         </tbody>
                     </table>
                 </div>

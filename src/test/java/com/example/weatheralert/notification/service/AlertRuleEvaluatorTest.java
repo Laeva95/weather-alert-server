@@ -127,7 +127,7 @@ class AlertRuleEvaluatorTest {
 
 	/** 시간별 강수량만 다른 예보 (원문, 하한 mm) */
 	private static HourlyForecast hour(int h, String pcp, Double mm) {
-		return new HourlyForecast(LocalDate.of(2026, 12, 8), LocalTime.of(h, 0), 5.0, 60, PrecipitationType.RAIN, SkyCondition.CLOUDY, pcp, mm, 80,
+		return new HourlyForecast(LocalTime.of(h, 0), 5.0, 60, PrecipitationType.RAIN, SkyCondition.CLOUDY, pcp, mm, 80,
 			2.0);
 	}
 

@@ -1,7 +1,6 @@
 package com.example.weatheralert.forecast.api;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
-import com.example.weatheralert.forecast.dto.HourlyForecasts;
 import com.example.weatheralert.forecast.service.ForecastService;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,12 +34,6 @@ public class ForecastApiController {
 		return date == null
 			? forecastService.getTodayForecast(regionId)
 			: forecastService.getFullDayForecast(regionId, date);
-	}
-
-	/** GET /api/v1/forecasts/hourly?regionId=1 (지금부터 24시간, 1시간 간격) */
-	@GetMapping("/hourly")
-	public HourlyForecasts hourly(@RequestParam Long regionId) {
-		return forecastService.getNext24Hours(regionId);
 	}
 
 	/** GET /api/v1/forecasts/dates?regionId=1 (하루 예보를 볼 수 있는 날짜 목록. 좌우 이동 범위) */
