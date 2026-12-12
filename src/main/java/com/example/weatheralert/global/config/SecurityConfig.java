@@ -45,7 +45,7 @@ public class SecurityConfig {
 
 	private static final String[] PUBLIC_WEB = {
 		"/", "/login", "/signup", "/forecast", "/verify-email",
-		"/css/**", "/js/**", "/images/**", "/favicon.ico",
+		"/css/**", "/js/**", "/images/**", "/webjars/**", "/favicon.ico",
 		"/error", "/actuator/health", "/actuator/health/**", "/actuator/info"
 	};
 

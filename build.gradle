@@ -23,6 +23,8 @@ dependencies {
 	// 웹 (Spring Boot 4: starter-web → starter-webmvc)
 	implementation libs.spring.boot.starter.webmvc
 	implementation libs.spring.boot.starter.thymeleaf
+	// Bootstrap CSS/JS 파일 (/webjars/** 로 제공)
+	runtimeOnly libs.webjars.bootstrap
 	implementation libs.thymeleaf.extras.springsecurity6
 	implementation libs.spring.boot.starter.security
 	implementation libs.spring.boot.starter.validation
