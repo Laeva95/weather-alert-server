@@ -11,12 +11,14 @@ import com.example.weatheralert.member.repository.EmailVerificationTokenReposito
 import com.example.weatheralert.member.repository.MemberRepository;
 import com.example.weatheralert.support.ConcurrentRunner;
 import com.example.weatheralert.support.ConcurrentRunner.Outcome;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,6 +42,9 @@ class EmailVerificationConcurrencyTest {
 	@Autowired
 	private MemberRepository memberRepository;
 
+	@Autowired
+	private Clock clock;
+
 	private Long memberId;
 
 	@BeforeEach
@@ -56,10 +61,10 @@ class EmailVerificationConcurrencyTest {
 
 	@RepeatedTest(10)
 	@DisplayName("인증 링크 클릭과 재발송이 동시에 와도 교착(데드락) 없이 둘 중 하나의 정해진 결과로 끝난다")
-	void 링크_클릭과_재발송_동시() throws Exception {
+	void 링크_클릭과_재발송_동시(RepetitionInfo repetition) throws Exception {
 		// 재발송 간격(1분)이 지난, 아직 쓰지 않은 토큰 하나
 		String rawToken = TokenHashes.randomToken();
-		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime now = LocalDateTime.now(clock); // 서비스와 같은 시계(서울). 시스템 시간대를 쓰면 UTC 환경에서 토큰이 이미 만료된다
 		Member member = memberRepository.findById(memberId).orElseThrow();
 		tokenRepository.save(EmailVerificationToken.issue(member, TokenHashes.sha256(rawToken),
 			now.minusMinutes(5), now.plusHours(1)));
@@ -69,6 +74,8 @@ class EmailVerificationConcurrencyTest {
 			if (next.getAndIncrement() == 0) {
 				return emailVerificationService.verify(rawToken);
 			}
+			// 그냥 두면 거의 항상 재발송이 먼저 잠근다. 0~4ms씩 늦춰서 두 순서가 모두 나오게 한다
+			Thread.sleep(repetition.getCurrentRepetition() % 5);
 			emailVerificationService.sendVerificationMail(memberId);
 			return null;
 		});

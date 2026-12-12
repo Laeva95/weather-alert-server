@@ -149,7 +149,13 @@ bash ~/weather-alert-server/deploy/update.sh
    |---|---|
    | `DEPLOY_HOST` | 도메인 (`https://` 없이) |
    | `DEPLOY_SSH_KEY` | `weather-deploy` 파일(개인 키)의 전체 내용 |
-   | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -t ed25519 <도메인>` 결과 중 `#`으로 시작하지 않는 한 줄 |
+   | `DEPLOY_KNOWN_HOSTS` | 아래 명령을 **서버에서** 실행해 나온 한 줄 |
+
+   ```bash
+   echo "<도메인> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+   ```
+
+   (Windows에 들어 있는 `ssh-keyscan`은 `unsupported KEX method` 오류로 실패할 수 있어 쓰지 않는다)
 
 4. GitHub → Actions → test-and-deploy → **Run workflow**로 시험한다.
 
