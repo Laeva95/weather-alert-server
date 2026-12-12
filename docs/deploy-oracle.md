@@ -21,12 +21,15 @@ Caddy가 Let's Encrypt 인증서를 자동으로 받아 HTTPS를 제공한다. (
 ## 1. Oracle Cloud 가입과 VM 만들기
 
 1. Oracle Cloud Free Tier 가입 (카드 등록 필요. 본인 확인용 소액 승인 후 취소됨)
-   - **홈 리전**은 나중에 바꿀 수 없고, 무료 자원은 홈 리전에서만 만들 수 있다. 한국이면 `South Korea Central (Seoul)` 또는 `Chuncheon`
+   - **홈 리전**은 나중에 바꿀 수 없고, 무료 자원은 홈 리전에서만 만들 수 있다. 서울이 목록에 없으면 `Japan East (Tokyo)` (기상청 API가 호출되는 것을 확인함).
+     `South Korea North (Chuncheon)`은 무료 Arm 서버를 만들 수 없는 것으로 안내되어 있어 피한다
 2. Compute → Instances → Create instance
    - Image: **Ubuntu 24.04**
-   - Shape: **VM.Standard.A1.Flex (Arm)**, 예: 2 OCPU / 12GB 메모리 (무료 한도 안)
+   - Shape: **VM.Standard.A1.Flex (Arm)**, **1 OCPU / 6GB 메모리** (무료 한도는 합계 2 OCPU / 12GB)
      - "Out of capacity"가 나오면 시간을 두고 다시 시도하거나, `VM.Standard.E2.1.Micro`(1GB, AMD)로 만든다.
        1GB면 아래 "메모리가 작은 서버" 항목의 스왑을 꼭 설정한다.
+   - Networking: public subnet, **Automatically assign public IPv4 address 켜기**.
+     다시 시도할 때는 기존 VCN을 고른다 (매번 새로 만들면 VCN이 쌓인다)
    - SSH 키: "Generate a key pair" → **개인 키 파일을 다운로드해서 보관** (다시 받을 수 없음)
 3. 만들어지면 **Public IP** 를 적어 둔다.
 
@@ -42,10 +45,14 @@ Caddy가 Let's Encrypt 인증서를 자동으로 받아 HTTPS를 제공한다. (
 **(2) 서버 안의 iptables**: Oracle의 Ubuntu 이미지는 기본으로 22번 외에는 막혀 있다. SSH 접속 후:
 
 ```bash
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -L INPUT -n --line-numbers   # REJECT 줄의 번호 확인 (보통 5)
+sudo iptables -I INPUT 5 -m state --state NEW -p tcp --dport 80 -j ACCEPT    # 5 = REJECT의 번호
+sudo iptables -I INPUT 5 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -L INPUT -n --line-numbers   # 80, 443이 REJECT보다 위에 있는지 확인
 sudo netfilter-persistent save
 ```
+
+규칙은 위에서부터 적용되므로 REJECT 아래에 넣으면 효과가 없다.
 
 > 둘 중 하나라도 빠지면 HTTPS 인증서 발급이 실패한다 (Caddy 로그에 timeout).
 
