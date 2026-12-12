@@ -114,12 +114,47 @@ docker compose logs caddy | grep -i certificate   # 인증서 발급 확인
 ## 7. 업데이트 (코드를 고친 뒤)
 
 ```bash
-cd ~/weather-alert-server && git pull
-cd deploy && docker compose up -d --build app
+bash ~/weather-alert-server/deploy/update.sh
 ```
 
 - DB 스키마를 바꿨다면 `src/main/resources/db/migration/V3__설명.sql` 같은 **새 마이그레이션 파일**을 함께 커밋한다.
   앱이 시작할 때 Flyway가 자동으로 적용한다. (이미 적용된 V1, V2 파일은 절대 고치지 않는다)
+
+## 7-1. 자동 배포 (GitHub Actions)
+
+`main`에 push하면 GitHub가 **테스트 → 서버 업데이트 → 사이트 확인**을 대신 한다. (`.github/workflows/deploy.yml`)
+
+- 테스트가 실패하면 배포하지 않고, 이미지 빌드가 실패하면 실행 중이던 앱이 그대로 유지된다.
+- 문서(`docs/`, `*.md`)만 바꾼 push는 배포하지 않는다.
+- 앱만 다시 빌드한다. `deploy/docker-compose.yml`의 mysql/caddy나 `Caddyfile`을 바꿨다면 서버에서 직접 `docker compose up -d`(Caddyfile은 `docker compose restart caddy`)를 실행한다.
+
+### 처음 한 번 설정
+
+1. **배포 전용 키 만들기** (내 PC, PowerShell). 내 접속용 키를 GitHub에 올리지 않기 위해 따로 만든다.
+
+   ```powershell
+   ssh-keygen -t ed25519 -f "$HOME\.ssh\weather-deploy" -N '""' -C "github-actions"
+   ```
+
+2. **서버에 공개 키 등록**. `command=`를 걸어 두면 이 키로는 업데이트 스크립트만 실행할 수 있다. (키가 새어도 서버 안을 볼 수 없다)
+
+   ```bash
+   read -r KEY      # 실행 후 weather-deploy.pub의 한 줄을 붙여넣고 Enter
+   echo "command=\"bash /home/ubuntu/weather-alert-server/deploy/update.sh\",restrict $KEY" >> ~/.ssh/authorized_keys
+   ```
+
+3. **GitHub Secrets 등록**: 저장소 → Settings → Secrets and variables → Actions → New repository secret
+
+   | 이름 | 값 |
+   |---|---|
+   | `DEPLOY_HOST` | 도메인 (`https://` 없이) |
+   | `DEPLOY_SSH_KEY` | `weather-deploy` 파일(개인 키)의 전체 내용 |
+   | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -t ed25519 <도메인>` 결과 중 `#`으로 시작하지 않는 한 줄 |
+
+4. GitHub → Actions → test-and-deploy → **Run workflow**로 시험한다.
+
+> 저장소가 공개이면 Actions 로그도 공개된다. 로그에 시크릿이나 앱 로그를 출력하지 않는다.
+> 서버를 새로 만들면 `DEPLOY_KNOWN_HOSTS`도 다시 등록한다.
 
 ## 8. 백업 (MySQL)
 
