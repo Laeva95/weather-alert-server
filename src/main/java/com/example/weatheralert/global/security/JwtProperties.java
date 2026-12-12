@@ -15,6 +15,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("jwt")
 public record JwtProperties(
 	String secret,
+	/** true면 secret이 없을 때 임시 키를 만들지 않고 시작을 멈춘다 (prod) */
+	boolean requireSecret,
 	@DefaultValue("weather-alert") String issuer,
 	@DefaultValue("30m") Duration accessTokenValidity,
 	@DefaultValue("14d") Duration refreshTokenValidity

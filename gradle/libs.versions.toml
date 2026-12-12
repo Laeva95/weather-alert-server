@@ -28,6 +28,10 @@ springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openap
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
 spring-boot-devtools = { module = "org.springframework.boot:spring-boot-devtools" }
 thymeleaf-extras-springsecurity6 = { module = "org.thymeleaf.extras:thymeleaf-extras-springsecurity6" }
+# MySQL(prod) 드라이버와 Flyway(DB 스키마 버전 관리). 버전은 Boot BOM이 결정
+mysql-connector-j = { module = "com.mysql:mysql-connector-j" }
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+flyway-mysql = { module = "org.flywaydb:flyway-mysql" }
 h2 = { module = "com.h2database:h2" }
 lombok = { module = "org.projectlombok:lombok" }
 

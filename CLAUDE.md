@@ -73,7 +73,8 @@ com.example.weatheralert
 │   ├── error         # ErrorCode, BusinessException, GlobalExceptionHandler(API), 웹용 에러 처리
 │   ├── security      # UserDetails, (Phase 6) JWT 필터/프로바이더
 │   ├── ratelimit     # (Phase 6) API 호출 횟수 제한 (토큰 버킷)
-│   └── cleanup       # 오래된 데이터 정리 스케줄러 (만료 토큰, 30일 지난 발송 이력)
+│   ├── cleanup       # 오래된 데이터 정리 스케줄러 (만료 토큰, 30일 지난 발송 이력)
+│   └── logging       # (Phase 7) 요청 ID(MDC, X-Request-Id)
 ├── member            # 회원 (entity, repository, service, web, api, dto)
 ├── region            # 지역 + 위경도→격자 변환(GridConverter)
 ├── forecast          # 기상청 API 클라이언트, 예보 요약(ForecastService)

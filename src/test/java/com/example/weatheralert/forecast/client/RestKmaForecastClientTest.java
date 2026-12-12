@@ -16,6 +16,7 @@ import com.example.weatheralert.global.config.KmaClientConfig;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -84,8 +85,14 @@ class RestKmaForecastClientTest {
 		}
 
 		@Bean
-		RestKmaForecastClient kmaForecastClient(RestClient kmaRestClient, KmaProperties properties) {
-			return new RestKmaForecastClient(kmaRestClient, properties, JsonMapper.builder().build());
+		KmaApiStatus kmaApiStatus() {
+			return new KmaApiStatus(Clock.systemDefaultZone());
+		}
+
+		@Bean
+		RestKmaForecastClient kmaForecastClient(RestClient kmaRestClient, KmaProperties properties,
+			KmaApiStatus kmaApiStatus) {
+			return new RestKmaForecastClient(kmaRestClient, properties, JsonMapper.builder().build(), kmaApiStatus);
 		}
 	}
 
@@ -102,6 +109,9 @@ class RestKmaForecastClientTest {
 
 	@Autowired
 	private RestClient kmaRestClient;
+
+	@Autowired
+	private KmaApiStatus apiStatus;
 
 	@BeforeEach
 	void setUp() {
@@ -167,6 +177,9 @@ class RestKmaForecastClientTest {
 
 		assertThat(client.getVillageForecast(60, 127, BASE)).isNotEmpty();
 		server.verify();
+		// 마지막 시도가 성공했으므로 health는 정상 (연속 실패 0)
+		assertThat(apiStatus.snapshot().failing()).isFalse();
+		assertThat(apiStatus.snapshot().lastFailureAt()).isNotNull();
 	}
 
 	@Test
@@ -177,6 +190,8 @@ class RestKmaForecastClientTest {
 		assertThatThrownBy(() -> client.getVillageForecast(60, 127, BASE))
 			.isInstanceOfSatisfying(KmaServerException.class, e -> assertThat(e.getStatusCode()).isEqualTo(500));
 		server.verify();
+		assertThat(apiStatus.snapshot().failing()).isTrue();
+		assertThat(apiStatus.snapshot().consecutiveFailures()).isGreaterThanOrEqualTo(3);
 	}
 
 	@Test
@@ -249,7 +264,8 @@ class RestKmaForecastClientTest {
 	@DisplayName("서비스키가 없으면 호출하지 않고 바로 예외")
 	void 서비스키_없음() {
 		KmaProperties noKey = new KmaProperties(BASE_URL, " ", Duration.ofSeconds(3), Duration.ofSeconds(5), 1500);
-		RestKmaForecastClient noKeyClient = new RestKmaForecastClient(kmaRestClient, noKey, JsonMapper.builder().build());
+		RestKmaForecastClient noKeyClient = new RestKmaForecastClient(kmaRestClient, noKey, JsonMapper.builder().build(),
+			new KmaApiStatus(Clock.systemDefaultZone()));
 
 		assertThatThrownBy(() -> noKeyClient.getVillageForecast(60, 127, BASE))
 			.isInstanceOf(KmaNotConfiguredException.class);

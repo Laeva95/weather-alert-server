@@ -1,0 +1,11 @@
+# 빌드에 필요 없는 것, 넣으면 안 되는 것 (DB 파일, 시크릿)
+.git
+.gradle
+.idea
+build
+data
+deploy
+docs
+*.env
+.env
+**/application-local*.yml

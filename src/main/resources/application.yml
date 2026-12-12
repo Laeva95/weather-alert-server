@@ -10,6 +10,9 @@ spring:
       ddl-auto: update
     # data.sql을 Hibernate 테이블 생성(ddl-auto) 이후에 실행
     defer-datasource-initialization: true
+  # Flyway(DB 스키마 버전 관리)는 prod에서만 켠다. local/test는 ddl-auto + data.sql
+  flyway:
+    enabled: false
   sql:
     init:
       # 기본값(embedded)은 인메모리 DB에서만 실행 → 파일 DB에서도 data.sql 실행
@@ -37,10 +40,35 @@ spring:
       mail.smtp.writetimeout: 5000
 
 management:
+  # 웹으로 공개하는 Actuator 엔드포인트는 health, info만
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # 세부 항목(DB, 디스크, 기상청 API)은 ADMIN으로 로그인했을 때만 보인다. 그 외에는 status만
+      show-details: when-authorized
+      roles: ADMIN
+      status:
+        # 기상청 API 장애는 DEGRADED: 우리 서버는 살아 있으므로 DOWN보다 가볍게, HTTP 200으로 응답
+        # (DOWN이면 503이 되어 Docker 헬스체크가 서버 자체를 비정상으로 본다)
+        order: down, out-of-service, degraded, up, unknown
+        http-mapping:
+          degraded: 200
+  info:
+    java:
+      enabled: true
   health:
     # 메일 서버 연결 상태를 /actuator/health에 포함하지 않는다 (메일 미설정 시 DOWN으로 보이는 것 방지)
     mail:
       enabled: false
+
+# 로그 한 줄마다 요청 ID를 붙인다: [1a2b3c4d] (RequestIdFilter). ID가 없는 로그(서버 시작 등)는 빈 [] 대신 아무것도 안 찍는다
+# (기본 로그 패턴에 들어가는 자리. local은 아래에서 패턴을 직접 정의하므로 거기에도 넣었다)
+logging:
+  pattern:
+    correlation: "%replace([%X{requestId}] ){'\\[\\] ', ''}"
 
 # API 문서(Swagger). 기본은 꺼 두고 local 프로파일에서만 켠다 (아래 local 섹션)
 # 주의: 이 파일의 --- 문서는 아래쪽이 위쪽을 덮어쓰므로, 프로파일 섹션보다 위(공통)에 둔다
@@ -88,7 +116,7 @@ logging:
   # 로컬 개발용 간단한 콘솔 로그: 날짜/시간, PID, 앱 이름 생략 (레벨, 스레드, 로거, 메시지만)
   # 운영(prod)에서는 기본 패턴(시각 포함)을 쓴다.
   pattern:
-    console: "%clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
+    console: "%clr(%5p) %clr([%15.15t]){faint} %clr(%replace([%X{requestId}] ){'\\[\\] ', ''}){magenta}%clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
 
 notification:
   # 개발용 "지금 테스트 발송" 버튼
@@ -153,3 +181,40 @@ cleanup:
   history-retention: 30d
   # 만료된 이메일 인증 토큰을 남겨 두는 기간 (그동안 옛 링크는 "만료된 링크"로 안내)
   verification-token-grace: 7d
+
+---
+# ===== prod: MySQL + Flyway, Caddy(HTTPS 프록시) 뒤에서 실행 (Phase 7) =====
+# 필수 환경변수: DB_PASSWORD(없으면 DB 접속 실패), JWT_SECRET(없으면 시작 중단)
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    # LocalDateTime은 변환 없이 그대로 저장된다. 서버(JVM)와 MySQL 모두 서울 시간대로 맞춘다 (docker-compose TZ)
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:weather_alert}?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul
+    username: ${DB_USERNAME:weather}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      # 스키마는 Flyway가 만든다. Hibernate는 엔티티와 테이블이 맞는지 검사만 (다르면 시작 실패)
+      ddl-auto: validate
+    defer-datasource-initialization: false
+  sql:
+    init:
+      mode: never
+  flyway:
+    enabled: true
+
+server:
+  # Caddy가 붙여 주는 X-Forwarded-For/Proto를 Tomcat이 읽어서 실제 사용자 IP와 https를 알게 한다.
+  # 믿는 프록시(사설 IP: Docker 네트워크 등)에서 온 헤더만 쓰므로, 인터넷에서 헤더를 위조해도 소용없다.
+  # → 호출 횟수 제한(RateLimitFilter)이 프록시 IP가 아니라 사용자 IP 기준으로 동작
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+jwt:
+  # prod는 임시 키를 허용하지 않는다: JWT_SECRET이 없으면 시작을 멈춘다 (재시작마다 로그인이 풀리므로)
+  require-secret: true

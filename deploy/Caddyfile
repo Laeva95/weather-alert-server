@@ -1,0 +1,8 @@
+# Caddy: 도메인만 적으면 Let's Encrypt 인증서를 자동으로 받고 갱신한다 (HTTPS).
+# http(80)로 들어오면 https로 자동 이동.
+# 앱에는 X-Forwarded-For(사용자 IP), X-Forwarded-Proto(https)를 붙여서 넘긴다
+# → 앱의 server.forward-headers-strategy=native가 이 값을 읽는다 (prod 프로파일)
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8080
+}

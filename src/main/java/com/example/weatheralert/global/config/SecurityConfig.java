@@ -46,7 +46,7 @@ public class SecurityConfig {
 	private static final String[] PUBLIC_WEB = {
 		"/", "/login", "/signup", "/forecast", "/verify-email",
 		"/css/**", "/js/**", "/images/**", "/favicon.ico",
-		"/error", "/actuator/health"
+		"/error", "/actuator/health", "/actuator/health/**", "/actuator/info"
 	};
 
 	/** Swagger UI와 OpenAPI 문서 (local 프로파일에서만 열림) */

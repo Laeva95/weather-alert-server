@@ -35,6 +35,9 @@ public class JwtConfig {
 	public SecretKey jwtSecretKey(JwtProperties properties) {
 		byte[] bytes;
 		if (properties.secret() == null || properties.secret().isBlank()) {
+			if (properties.requireSecret()) {
+				throw new IllegalStateException("JWT_SECRET 환경변수가 없습니다. prod에서는 임시 키를 쓰지 않습니다 (재시작마다 모든 로그인이 풀리므로).");
+			}
 			bytes = new byte[MIN_KEY_BYTES];
 			new SecureRandom().nextBytes(bytes);
 			log.warn("[JWT] JWT_SECRET 환경변수가 없어 임시 키를 만들었습니다. 서버를 재시작하면 발급한 토큰이 모두 무효가 됩니다.");

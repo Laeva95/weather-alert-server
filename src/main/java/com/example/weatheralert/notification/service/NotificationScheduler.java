@@ -1,5 +1,6 @@
 package com.example.weatheralert.notification.service;
 
+import com.example.weatheralert.global.logging.RequestIds;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -21,6 +22,7 @@ public class NotificationScheduler {
 
 	@Scheduled(cron = "0 * * * * *", zone = "Asia/Seoul")
 	public void run() {
-		notificationService.sendDueNotifications();
+		// 이번 분의 실행에서 나온 로그를 같은 ID(sch-xxxxxxxx)로 묶는다
+		RequestIds.runWith("sch", notificationService::sendDueNotifications);
 	}
 }

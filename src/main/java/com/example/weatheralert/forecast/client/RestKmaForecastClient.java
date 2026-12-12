@@ -54,9 +54,11 @@ public class RestKmaForecastClient implements KmaForecastClient {
 	private final RestClient restClient;
 	private final KmaProperties properties;
 	private final JsonMapper jsonMapper;
+	private final KmaApiStatus apiStatus;
 
 	public RestKmaForecastClient(@Qualifier("kmaRestClient") RestClient restClient,
-		KmaProperties properties, JsonMapper jsonMapper) {
+		KmaProperties properties, JsonMapper jsonMapper, KmaApiStatus apiStatus) {
+		this.apiStatus = apiStatus;
 		this.restClient = restClient;
 		this.properties = properties;
 		this.jsonMapper = jsonMapper;
@@ -70,9 +72,16 @@ public class RestKmaForecastClient implements KmaForecastClient {
 		if (!properties.hasServiceKey()) {
 			throw new KmaNotConfiguredException();
 		}
-		String body = fetch(nx, ny, base);
-		KmaForecastResponse response = parse(body);
-		return toItems(validate(response, body));
+		try {
+			String body = fetch(nx, ny, base);
+			List<KmaForecastItem> items = toItems(validate(parse(body), body));
+			apiStatus.recordSuccess();
+			return items;
+		} catch (KmaApiException e) {
+			// 재시도할 때마다 이 메서드가 다시 불리므로, 시도마다 기록된다 (마지막 시도의 결과가 남음)
+			apiStatus.recordFailure(e.getMessage());
+			throw e;
+		}
 	}
 
 	private String fetch(int nx, int ny, BaseDateTime base) {
