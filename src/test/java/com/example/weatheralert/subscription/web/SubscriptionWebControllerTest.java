@@ -259,9 +259,9 @@ class SubscriptionWebControllerTest {
 		given(forecastService.getTodayForecast(1L)).willReturn(new DailyForecast(1L, "서울특별시 종로구",
 			LocalDate.of(2026, 12, 9), LocalDateTime.of(2026, 12, 9, 5, 0), -3.0, 6.0, 70,
 			PrecipitationType.RAIN, SkyCondition.CLOUDY, List.of(
-				new HourlyForecast(LocalTime.of(6, 0), 1.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "3.0mm", 3.0,
+				new HourlyForecast(LocalDate.of(2026, 12, 8), LocalTime.of(6, 0), 1.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "3.0mm", 3.0,
 					90, 2.0),
-				new HourlyForecast(LocalTime.of(7, 0), 2.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "5.0mm", 5.0,
+				new HourlyForecast(LocalDate.of(2026, 12, 8), LocalTime.of(7, 0), 2.0, 70, PrecipitationType.RAIN, SkyCondition.CLOUDY, "5.0mm", 5.0,
 					90, 2.0))));
 		given(forecastService.getTodayForecast(2L))
 			.willThrow(new BusinessException(ErrorCode.WEATHER_API_UNAVAILABLE));

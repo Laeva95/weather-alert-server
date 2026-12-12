@@ -2,6 +2,7 @@ package com.example.weatheralert.forecast;
 
 import com.example.weatheralert.forecast.client.KmaForecastItem;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,17 @@ public final class ForecastFixtures {
 		hour(items, "1800", "2", "4", "3", "60", "강수없음", "85", "2.8");
 		items.add(item("TMP", DATE.plusDays(1), "0000", "-1"));
 		return List.copyOf(items);
+	}
+
+	/** start부터 1시간 간격으로 count시간. 기온은 0, 1, 2... 순서대로 (몇 번째 시간인지 확인용) */
+	public static List<KmaForecastItem> hourlyItems(LocalDateTime start, int count) {
+		List<KmaForecastItem> items = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			LocalDateTime at = start.plusHours(i);
+			items.add(new KmaForecastItem("TMP", at.toLocalDate(), at.toLocalTime(), String.valueOf(i)));
+			items.add(new KmaForecastItem("POP", at.toLocalDate(), at.toLocalTime(), "10"));
+		}
+		return items;
 	}
 
 	public static KmaForecastItem item(String category, LocalDate date, String hhmm, String value) {

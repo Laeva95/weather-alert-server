@@ -38,7 +38,8 @@ API 호출: Authorization: Bearer {accessToken}
 | GET | `/api/v1/members/me` | Bearer | 내 정보 | 200 회원 |
 | POST | `/api/v1/members/me/verification-email` | Bearer | 인증 메일 다시 보내기 (1분 간격) | 202 |
 | GET | `/api/v1/regions` | - | 지역 목록 | 200 |
-| GET | `/api/v1/forecasts?regionId=1[&date=2026-12-11]` | - | 하루 예보 | 200 |
+| GET | `/api/v1/forecasts?regionId=1[&date=2026-12-11]` | - | 하루 예보. date를 빼면 오늘 (23:10 이후에는 내일, 응답의 `date`로 확인) | 200 |
+| GET | `/api/v1/forecasts/hourly?regionId=1` | - | 지금부터 24시간의 시간별 예보. 자정을 넘으므로 항목마다 `date`와 `time`이 있음 | 200 |
 | GET | `/api/v1/subscriptions` | Bearer | 내 알림 목록 | 200 배열 |
 | GET | `/api/v1/subscriptions/{id}` | Bearer | 알림 하나 | 200 |
 | POST | `/api/v1/subscriptions` | Bearer | 알림 등록 | 201 (Location 헤더) |

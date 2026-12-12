@@ -13,7 +13,7 @@ import com.example.weatheralert.forecast.dto.SkyCondition;
 import com.example.weatheralert.global.error.BusinessException;
 import com.example.weatheralert.global.error.ErrorCode;
 import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +32,7 @@ final class DailyForecastAssembler {
 	static DailyForecast assemble(Long regionId, String regionName, BaseDateTime base,
 		LocalDate date, List<KmaForecastItem> items) {
 
-		Map<LocalTime, Map<String, String>> byTime = new TreeMap<>(); // 시각 순 정렬
+		Map<LocalDateTime, Map<String, String>> byTime = new TreeMap<>(); // 시각 순 정렬
 		String tmn = null;
 		String tmx = null;
 		for (KmaForecastItem item : items) {
@@ -42,7 +42,7 @@ final class DailyForecastAssembler {
 			switch (item.category()) {
 				case "TMN" -> tmn = item.value();
 				case "TMX" -> tmx = item.value();
-				default -> byTime.computeIfAbsent(item.forecastTime(), t -> new HashMap<>())
+				default -> byTime.computeIfAbsent(item.forecastDate().atTime(item.forecastTime()), t -> new HashMap<>())
 					.put(item.category(), item.value());
 			}
 		}
@@ -68,10 +68,28 @@ final class DailyForecastAssembler {
 			hourly);
 	}
 
-	private static HourlyForecast toHourly(LocalTime time, Map<String, String> values) {
+	/** from 이후(포함)의 시간별 예보를 시각 순으로 최대 hours개. 날짜가 바뀌어도 이어진다 */
+	static List<HourlyForecast> hourlyFrom(LocalDateTime from, int hours, List<KmaForecastItem> items) {
+		Map<LocalDateTime, Map<String, String>> byTime = new TreeMap<>();
+		for (KmaForecastItem item : items) {
+			LocalDateTime dateTime = item.forecastDate().atTime(item.forecastTime());
+			// TMN/TMX는 하루에 한 번 나오는 값이라 시간별 예보가 아니다
+			if (dateTime.isBefore(from) || item.category().equals("TMN") || item.category().equals("TMX")) {
+				continue;
+			}
+			byTime.computeIfAbsent(dateTime, t -> new HashMap<>()).put(item.category(), item.value());
+		}
+		return byTime.entrySet().stream()
+			.limit(hours)
+			.map(entry -> toHourly(entry.getKey(), entry.getValue()))
+			.toList();
+	}
+
+	private static HourlyForecast toHourly(LocalDateTime dateTime, Map<String, String> values) {
 		String pcp = values.get("PCP");
 		return new HourlyForecast(
-			time,
+			dateTime.toLocalDate(),
+			dateTime.toLocalTime(),
 			parseNumber(values.get("TMP")),
 			parseInteger(values.get("POP")),
 			PrecipitationType.fromCode(values.get("PTY")),

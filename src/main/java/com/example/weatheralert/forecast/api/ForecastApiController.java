@@ -1,6 +1,7 @@
 package com.example.weatheralert.forecast.api;
 
 import com.example.weatheralert.forecast.dto.DailyForecast;
+import com.example.weatheralert.forecast.dto.HourlyForecasts;
 import com.example.weatheralert.forecast.service.ForecastService;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,7 @@ public class ForecastApiController {
 	private final ForecastService forecastService;
 
 	/**
-	 * GET /api/v1/forecasts?regionId=1 (오늘)
+	 * GET /api/v1/forecasts?regionId=1 (오늘. 23:10 이후에는 남은 시간이 없어 내일)
 	 * GET /api/v1/forecasts?regionId=1&date=2026-12-09 (지정한 날짜, 약 3일 이내)
 	 */
 	@GetMapping
@@ -33,5 +34,11 @@ public class ForecastApiController {
 		return date == null
 			? forecastService.getTodayForecast(regionId)
 			: forecastService.getDailyForecast(regionId, date);
+	}
+
+	/** GET /api/v1/forecasts/hourly?regionId=1 (지금부터 24시간, 1시간 간격) */
+	@GetMapping("/hourly")
+	public HourlyForecasts hourly(@RequestParam Long regionId) {
+		return forecastService.getNext24Hours(regionId);
 	}
 }

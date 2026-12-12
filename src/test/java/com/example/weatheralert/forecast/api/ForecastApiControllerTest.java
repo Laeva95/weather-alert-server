@@ -1,5 +1,6 @@
 package com.example.weatheralert.forecast.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -154,5 +155,35 @@ class ForecastApiControllerTest {
 			.andExpect(status().isOk())
 			.andExpect(model().attributeDoesNotExist("forecast"))
 			.andExpect(content().string(containsString("지역을 선택하세요")));
+	}
+
+	@Test
+	@DisplayName("GET /api/v1/forecasts/hourly → 지금(07시)부터 24시간, 항목마다 날짜 포함. 로그인 불필요")
+	void 시간별_24시간() throws Exception {
+		given(kmaForecastClient.getVillageForecast(60, 127, EXPECTED_BASE))
+			.willReturn(ForecastFixtures.hourlyItems(ForecastFixtures.DATE.atTime(6, 0), 72));
+
+		mockMvc.perform(get("/api/v1/forecasts/hourly").param("regionId", "1"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.regionName").value("서울특별시 종로구"))
+			.andExpect(jsonPath("$.baseDateTime").value("2026-12-08T05:00:00"))
+			.andExpect(jsonPath("$.hourly.length()").value(24))
+			.andExpect(jsonPath("$.hourly[0].date").value("2026-12-08"))
+			.andExpect(jsonPath("$.hourly[0].time").value("07:00:00"))
+			.andExpect(jsonPath("$.hourly[23].date").value("2026-12-09"))
+			.andExpect(jsonPath("$.hourly[23].time").value("06:00:00"));
+	}
+
+	@Test
+	@DisplayName("웹 미리보기: 날짜가 바뀌는 곳에 오늘/내일 구분 줄이 한 번씩")
+	void 미리보기_날짜_구분() throws Exception {
+		given(kmaForecastClient.getVillageForecast(eq(60), eq(127), any()))
+			.willReturn(ForecastFixtures.hourlyItems(ForecastFixtures.DATE.atTime(6, 0), 72));
+
+		String html = mockMvc.perform(get("/forecast").param("regionId", "1"))
+			.andExpect(status().isOk())
+			.andReturn().getResponse().getContentAsString();
+
+		assertThat(html).containsOnlyOnce("오늘 12월 8일").containsOnlyOnce("내일 12월 9일");
 	}
 }
