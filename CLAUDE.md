@@ -27,7 +27,7 @@
 | 언어 | Java 21 | records, switch 패턴, text block 적극 사용 |
 | 프레임워크 | Spring Boot 4.1.x (Spring Framework 7) | 아래 "Spring Boot 4 주의사항" 참고 |
 | 빌드 | Gradle (Groovy DSL) + `gradle/libs.versions.toml` | 안드로이드 스튜디오도 같은 버전 카탈로그 방식을 써서 일관성 유지 |
-| 웹 화면 | Thymeleaf + Bootstrap 5 (CDN) | **반응형 필수**: 휴대폰 브라우저에서도 깨지지 않게 |
+| 웹 화면 | Thymeleaf + Bootstrap 5 (WebJar로 서버가 직접 제공, 외부 CDN 사용 금지) | **반응형 필수**: 휴대폰 브라우저에서도 깨지지 않게 |
 | DB | H2 (파일 모드, `MODE=MySQL`) | 나중에 MySQL로 교체 예정이므로 MySQL 호환 모드 사용 |
 | ORM | Spring Data JPA | |
 | 보안 | Spring Security | 웹: 세션(폼 로그인) / API: JWT (Phase 6) |
