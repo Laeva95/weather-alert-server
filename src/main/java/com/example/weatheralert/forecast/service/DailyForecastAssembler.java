@@ -68,6 +68,21 @@ final class DailyForecastAssembler {
 			hourly);
 	}
 
+	/**
+	 * 0~23시가 모두 있는 항목으로 만드는 하루 요약.
+	 * TMN은 아침 최저, TMX는 낮 최고라서 밤에 더 추워지는 날은 시간별 값이 더 낮을 수 있다 → 둘 중 더 낮은/높은 값을 쓴다.
+	 */
+	static DailyForecast assembleFullDay(Long regionId, String regionName, BaseDateTime base,
+		LocalDate date, List<KmaForecastItem> items) {
+		DailyForecast f = assemble(regionId, regionName, base, date, items);
+		Double hourlyMin = extreme(f.hourly(), HourlyForecast::temperature, Comparator.reverseOrder());
+		Double hourlyMax = extreme(f.hourly(), HourlyForecast::temperature, Comparator.naturalOrder());
+		return new DailyForecast(f.regionId(), f.regionName(), f.date(), f.baseDateTime(),
+			hourlyMin == null ? f.minTemperature() : Double.valueOf(Math.min(f.minTemperature(), hourlyMin)),
+			hourlyMax == null ? f.maxTemperature() : Double.valueOf(Math.max(f.maxTemperature(), hourlyMax)),
+			f.maxPrecipitationProbability(), f.precipitationType(), f.sky(), f.hourly());
+	}
+
 	/** from 이후(포함)의 시간별 예보를 시각 순으로 최대 hours개. 날짜가 바뀌어도 이어진다 */
 	static List<HourlyForecast> hourlyFrom(LocalDateTime from, int hours, List<KmaForecastItem> items) {
 		Map<LocalDateTime, Map<String, String>> byTime = new TreeMap<>();

@@ -33,7 +33,7 @@ public class ForecastApiController {
 		@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 		return date == null
 			? forecastService.getTodayForecast(regionId)
-			: forecastService.getDailyForecast(regionId, date);
+			: forecastService.getFullDayForecast(regionId, date);
 	}
 
 	/** GET /api/v1/forecasts/hourly?regionId=1 (지금부터 24시간, 1시간 간격) */
