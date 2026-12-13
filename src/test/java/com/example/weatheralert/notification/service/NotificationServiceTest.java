@@ -10,6 +10,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.example.weatheralert.device.entity.DevicePlatform;
+import com.example.weatheralert.device.repository.DeviceRepository;
+import com.example.weatheralert.device.service.DeviceService;
 import com.example.weatheralert.forecast.dto.DailyForecast;
 import com.example.weatheralert.forecast.dto.PrecipitationType;
 import com.example.weatheralert.forecast.dto.SkyCondition;
@@ -21,6 +24,7 @@ import com.example.weatheralert.member.repository.MemberRepository;
 import com.example.weatheralert.member.service.MemberService;
 import com.example.weatheralert.notification.dto.NotificationMessage;
 import com.example.weatheralert.notification.entity.NotificationHistory;
+import com.example.weatheralert.notification.push.PushClient;
 import com.example.weatheralert.notification.repository.NotificationHistoryRepository;
 import com.example.weatheralert.notification.sender.LogNotificationSender;
 import com.example.weatheralert.notification.service.NotificationService.RunResult;
@@ -37,6 +41,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -115,6 +120,15 @@ class NotificationServiceTest {
 	@MockitoBean
 	private ForecastService forecastService;
 
+	@Autowired
+	private DeviceService deviceService;
+
+	@Autowired
+	private DeviceRepository deviceRepository;
+
+	@MockitoBean
+	private PushClient pushClient;
+
 	/** 진짜 LogNotificationSender를 감싼 스파이: 평소엔 그대로 동작, 필요할 때만 실패하게 만든다 */
 	@MockitoSpyBean
 	private LogNotificationSender logSender;
@@ -132,6 +146,7 @@ class NotificationServiceTest {
 
 	@AfterEach
 	void cleanUp() {
+		deviceRepository.deleteAll();
 		historyRepository.deleteAll();
 		subscriptionRepository.deleteAll();
 		tokenRepository.deleteAll(); // 가입 이벤트로 발급된 인증 토큰
@@ -278,6 +293,57 @@ class NotificationServiceTest {
 			assertThat(targetService.claim(id, TODAY)).isTrue();
 			assertThat(targetService.claim(id, TODAY)).isFalse();
 			assertThat(targetService.claim(id, TODAY.plusDays(1))).isTrue();
+		}
+	}
+
+	@Nested
+	@DisplayName("푸시 data: 알림을 눌렀을 때 열 지역과 날짜")
+	class PushData {
+
+		@BeforeEach
+		void registerDevice() {
+			deviceService.register(me, "phone", DevicePlatform.ANDROID);
+			given(pushClient.send(any(), any(), any(), any()))
+				.willReturn(new PushClient.PushResult(1, List.of(), List.of()));
+		}
+
+		private void verifyPush(String titlePart, long regionId, LocalDate date) {
+			ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+			verify(pushClient).send(eq(List.of("phone")), title.capture(), any(),
+				eq(Map.of("regionId", String.valueOf(regionId), "forecastDate", date.toString())));
+			assertThat(title.getValue()).contains(titlePart);
+		}
+
+		@Test
+		@DisplayName("한 건: 그 알림의 지역과 예보 날짜 (12시 이후 알림은 내일)")
+		void 한_건() {
+			subscribe(me, BUSAN, "21:00", 60, NotificationChannel.PUSH);
+			clock.set(TODAY.atTime(21, 0));
+
+			assertThat(notificationService.sendDueNotifications().sent()).isEqualTo(1);
+
+			verifyPush("부산광역시 중구", BUSAN, TODAY.plusDays(1));
+		}
+
+		@Test
+		@DisplayName("묶음: 제목에 나오는 첫 번째 지역의 값")
+		void 묶음() {
+			subscribe(me, BUSAN, "07:00", 60, NotificationChannel.PUSH); // 먼저 등록한 부산이 제목에 나온다
+			subscribe(me, SEOUL, "07:00", 60, NotificationChannel.PUSH);
+
+			assertThat(notificationService.sendDueNotifications().messages()).isEqualTo(1);
+
+			verifyPush("부산광역시 중구 외 1곳", BUSAN, TODAY);
+		}
+
+		@Test
+		@DisplayName("테스트 발송에도 똑같이 들어간다")
+		void 테스트_발송() {
+			Long id = subscribe(me, BUSAN, "21:00", 60, NotificationChannel.PUSH);
+
+			assertThat(notificationService.sendTest(me, id).success()).isTrue();
+
+			verifyPush("[테스트]", BUSAN, TODAY.plusDays(1));
 		}
 	}
 

@@ -138,12 +138,19 @@ Authorization: Bearer eyJ...
 ### 서버가 보내는 푸시
 | 항목 | 값 |
 |---|---|
-| 종류 | 알림 메시지(`notification`의 `title`, `body`). `data`는 없음 |
+| 종류 | 알림 메시지(`notification`의 `title`, `body`). 아래 `data`가 항상 함께 들어감 |
+| `data.regionId` | 지역 id. 예: `"1"` |
+| `data.forecastDate` | 예보 날짜(yyyy-MM-dd). 예: `"2026-12-15"` |
 | 안드로이드 알림 채널 id | `weather_alert` |
 | 우선순위 | `high` |
 
 - 앱은 시작할 때 id가 `weather_alert`인 `NotificationChannel`을 만들어 두어야 합니다. Android 13 이상은 `POST_NOTIFICATIONS` 권한도 필요합니다.
 - 앱이 **백그라운드**면 시스템이 알림을 자동으로 표시하고, **화면에 떠 있으면** `onMessageReceived`로 전달되므로 앱이 직접 표시해야 합니다.
+- `data`는 알림을 눌렀을 때 그 지역과 날짜의 날씨를 여는 데 씁니다. `GET /api/v1/forecasts?regionId={regionId}&date={forecastDate}`에 그대로 넣으면 됩니다.
+  - 값은 모두 **문자열**입니다. (FCM `data`는 문자열만 담을 수 있음)
+  - 여러 지역을 묶은 알림은 **제목에 나오는 첫 번째 지역**의 값입니다.
+  - 백그라운드에서 온 알림을 누르면 시작 액티비티 `Intent`의 extras에, 화면에 떠 있을 때는 `RemoteMessage.getData()`에 들어 있습니다.
+  - 며칠 지난 알림을 누르면 그 날짜의 예보가 없어 404 `FORECAST_NOT_AVAILABLE`일 수 있으니 오늘 날씨를 보여 주는 등으로 처리하세요.
 - 한 대라도 전달을 접수하면 발송 이력은 성공입니다. 실패하면 `failReason`에 사용자에게 보여 줄 수 있는 이유가 들어갑니다.
 
 ## 4. 오류 응답 (ProblemDetail, RFC 9457)

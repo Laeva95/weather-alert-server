@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 
@@ -36,14 +37,14 @@ public class FirebasePushClient implements PushClient, AutoCloseable {
 	}
 
 	@Override
-	public PushResult send(Collection<String> installationIds, String title, String body) {
+	public PushResult send(Collection<String> installationIds, String title, String body, Map<String, String> data) {
 		List<String> targets = List.copyOf(installationIds);
 		int success = 0;
 		List<String> unregistered = new ArrayList<>();
 		Set<String> errors = new LinkedHashSet<>();
 		for (int from = 0; from < targets.size(); from += MAX_TARGETS) {
 			List<String> chunk = targets.subList(from, Math.min(from + MAX_TARGETS, targets.size()));
-			List<SendResponse> responses = sendChunk(chunk, title, body);
+			List<SendResponse> responses = sendChunk(chunk, title, body, data);
 			for (int i = 0; i < responses.size(); i++) { // 응답은 보낸 순서와 같다
 				SendResponse response = responses.get(i);
 				if (response.isSuccessful()) {
@@ -61,10 +62,12 @@ public class FirebasePushClient implements PushClient, AutoCloseable {
 		return new PushResult(success, List.copyOf(unregistered), List.copyOf(errors));
 	}
 
-	private List<SendResponse> sendChunk(List<String> installationIds, String title, String body) {
+	private List<SendResponse> sendChunk(List<String> installationIds, String title, String body, Map<String, String> data) {
 		MulticastMessage message = MulticastMessage.builder()
 			.addAllFids(installationIds)
 			.setNotification(Notification.builder().setTitle(title).setBody(body).build())
+			// notification을 빼고 data만 보내면 앱이 백그라운드일 때 시스템이 알림을 표시하지 않는다 → 항상 함께 보낸다
+			.putAllData(data)
 			.setAndroidConfig(AndroidConfig.builder()
 				// 절전(Doze) 상태의 휴대폰에도 바로 전달
 				.setPriority(AndroidConfig.Priority.HIGH)

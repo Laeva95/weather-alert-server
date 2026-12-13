@@ -215,7 +215,7 @@ public class NotificationService {
 	private SendResult send(List<Matched> bundle, String title, String body, LocalDateTime now, boolean test) {
 		DueTarget first = bundle.getFirst().target();
 		NotificationMessage message = new NotificationMessage(first.memberId(), first.email(), first.nickname(), title,
-			body);
+			body, first.regionId(), first.forecastDate());
 		NotificationChannel used;
 		String failReason = null;
 		if (first.channel() == NotificationChannel.EMAIL && !first.emailVerified()) {

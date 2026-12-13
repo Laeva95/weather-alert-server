@@ -6,6 +6,7 @@ import com.example.weatheralert.notification.push.PushClient;
 import com.example.weatheralert.notification.push.PushClient.PushResult;
 import com.example.weatheralert.subscription.entity.NotificationChannel;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -35,7 +36,7 @@ public class FcmNotificationSender implements NotificationSender {
 		if (installationIds.isEmpty()) {
 			throw new NotificationSendException("푸시를 받을 기기가 없습니다. 앱에서 로그인하고 알림을 허용해 주세요.");
 		}
-		PushResult result = pushClient.send(installationIds, message.title(), message.body());
+		PushResult result = pushClient.send(installationIds, message.title(), message.body(), data(message));
 		removeUnregistered(result.unregisteredIds());
 		if (result.successCount() > 0) {
 			return;
@@ -44,6 +45,13 @@ public class FcmNotificationSender implements NotificationSender {
 			throw new NotificationSendException("등록된 기기가 더 이상 유효하지 않습니다. 앱을 다시 실행해 주세요.");
 		}
 		throw new NotificationSendException("푸시 발송에 실패했습니다. (" + String.join(", ", result.errors()) + ")");
+	}
+
+	/** 앱이 알림을 눌렀을 때 열 화면을 정하는 값. FCM data는 문자열만 담을 수 있다 (이름은 docs/api-for-android.md와 같게) */
+	private static Map<String, String> data(NotificationMessage message) {
+		return Map.of(
+			"regionId", message.regionId().toString(),
+			"forecastDate", message.forecastDate().toString()); // ISO-8601: 2026-12-15
 	}
 
 	/** 정리에 실패해도 발송 결과는 바뀌지 않는다 (이미 보낸 알림이 실패로 기록되지 않게). 다음 발송 때 다시 정리된다. */

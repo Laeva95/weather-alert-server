@@ -27,6 +27,7 @@ import com.example.weatheralert.subscription.service.SubscriptionService;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,7 +80,7 @@ class FcmNotificationSenderTest {
 	}
 
 	private NotificationMessage message() {
-		return new NotificationMessage(me, "me@example.com", "나", "제목", "본문");
+		return new NotificationMessage(me, "me@example.com", "나", "제목", "본문", 1L, LocalDate.of(2026, 12, 15));
 	}
 
 	@Test
@@ -88,12 +89,13 @@ class FcmNotificationSenderTest {
 		deviceService.register(me, "phone", DevicePlatform.ANDROID);
 		deviceService.register(me, "browser", DevicePlatform.WEB);
 		deviceService.register(other, "others-phone", DevicePlatform.ANDROID);
-		given(pushClient.send(List.of("phone", "browser"), "제목", "본문"))
+		Map<String, String> data = Map.of("regionId", "1", "forecastDate", "2026-12-15");
+		given(pushClient.send(List.of("phone", "browser"), "제목", "본문", data))
 			.willReturn(new PushResult(2, List.of(), List.of()));
 
 		assertThat(dispatcher.dispatch(NotificationChannel.PUSH, message())).isEqualTo(NotificationChannel.PUSH);
 
-		then(pushClient).should().send(List.of("phone", "browser"), "제목", "본문");
+		then(pushClient).should().send(List.of("phone", "browser"), "제목", "본문", data);
 	}
 
 	@Test
@@ -102,7 +104,7 @@ class FcmNotificationSenderTest {
 		deviceService.register(me, "phone", DevicePlatform.ANDROID);
 		deviceService.register(me, "deleted-app", DevicePlatform.ANDROID);
 		deviceService.register(me, "busy", DevicePlatform.ANDROID);
-		given(pushClient.send(any(), any(), any()))
+		given(pushClient.send(any(), any(), any(), any()))
 			.willReturn(new PushResult(1, List.of("deleted-app"), List.of("UNAVAILABLE")));
 
 		dispatcher.dispatch(NotificationChannel.PUSH, message());
@@ -114,7 +116,7 @@ class FcmNotificationSenderTest {
 	@DisplayName("모두 무효면 기기를 지우고 실패")
 	void 모두_무효() {
 		deviceService.register(me, "deleted-app", DevicePlatform.ANDROID);
-		given(pushClient.send(any(), any(), any()))
+		given(pushClient.send(any(), any(), any(), any()))
 			.willReturn(new PushResult(0, List.of("deleted-app"), List.of()));
 
 		assertThatThrownBy(() -> dispatcher.dispatch(NotificationChannel.PUSH, message()))
@@ -126,7 +128,7 @@ class FcmNotificationSenderTest {
 	@DisplayName("일시적 오류로 모두 실패하면 실패하되, 기기는 지우지 않는다")
 	void 일시적_실패() {
 		deviceService.register(me, "phone", DevicePlatform.ANDROID);
-		given(pushClient.send(any(), any(), any()))
+		given(pushClient.send(any(), any(), any(), any()))
 			.willReturn(new PushResult(0, List.of(), List.of("UNAVAILABLE")));
 
 		assertThatThrownBy(() -> dispatcher.dispatch(NotificationChannel.PUSH, message()))
@@ -151,6 +153,6 @@ class FcmNotificationSenderTest {
 			assertThat(history.isSuccess()).isFalse();
 			assertThat(history.getFailReason()).isEqualTo("푸시를 받을 기기가 없습니다. 앱에서 로그인하고 알림을 허용해 주세요.");
 		});
-		then(pushClient).should(never()).send(any(), any(), any());
+		then(pushClient).should(never()).send(any(), any(), any(), any());
 	}
 }

@@ -7,6 +7,7 @@ import com.example.weatheralert.notification.sender.NotificationSendException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +34,7 @@ class PushClientConfigTest {
 		PushClient client = create(path);
 
 		assertThat(client).isInstanceOf(UnavailablePushClient.class);
-		assertThatThrownBy(() -> client.send(List.of("fid"), "제목", "본문"))
+		assertThatThrownBy(() -> client.send(List.of("fid"), "제목", "본문", Map.of()))
 			.isInstanceOf(NotificationSendException.class);
 	}
 

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.IntStream;
@@ -28,6 +29,8 @@ import org.junit.jupiter.api.Test;
 
 /** firebase-admin이 실제로 만드는 HTTP 요청과 오류 해석. 네트워크만 가짜로 바꾼다 (실제 FCM을 부르지 않음). */
 class FirebasePushClientTest {
+
+	private static final Map<String, String> DATA = Map.of("regionId", "1", "forecastDate", "2026-12-15");
 
 	private final Queue<String> requests = new ConcurrentLinkedQueue<>();
 	private FirebasePushClient client;
@@ -80,9 +83,9 @@ class FirebasePushClientTest {
 	}
 
 	@Test
-	@DisplayName("요청에 token이 아니라 fid가 들어가고, 안드로이드 채널은 weather_alert, 우선순위는 high")
+	@DisplayName("요청에 token이 아니라 fid가 들어가고, notification과 data를 함께 보내며, 안드로이드 채널은 weather_alert, 우선순위는 high")
 	void 요청_내용() {
-		PushResult result = client.send(List.of("phone"), "제목", "본문");
+		PushResult result = client.send(List.of("phone"), "제목", "본문", DATA);
 
 		assertThat(result).isEqualTo(new PushResult(1, List.of(), List.of()));
 		String body = requests.remove();
@@ -90,6 +93,7 @@ class FirebasePushClientTest {
 		assertThat(body).doesNotContain("\"token\"");
 		assertThat(JsonPath.<String>read(body, "$.message.notification.title")).isEqualTo("제목");
 		assertThat(JsonPath.<String>read(body, "$.message.notification.body")).isEqualTo("본문");
+		assertThat(JsonPath.<Map<String, String>>read(body, "$.message.data")).isEqualTo(DATA);
 		assertThat(JsonPath.<String>read(body, "$.message.android.priority")).isEqualTo("high");
 		assertThat(JsonPath.<String>read(body, "$.message.android.notification.channel_id")).isEqualTo("weather_alert");
 	}
@@ -97,7 +101,7 @@ class FirebasePushClientTest {
 	@Test
 	@DisplayName("UNREGISTERED만 무효 기기로, 그 외 오류는 오류 코드로 구분한다")
 	void 오류_구분() {
-		PushResult result = client.send(List.of("phone", "gone-1", "bad-1", "gone-2", "bad-2"), "제목", "본문");
+		PushResult result = client.send(List.of("phone", "gone-1", "bad-1", "gone-2", "bad-2"), "제목", "본문", DATA);
 
 		assertThat(result).isEqualTo(
 			new PushResult(1, List.of("gone-1", "gone-2"), List.of("INVALID_ARGUMENT")));
@@ -108,7 +112,7 @@ class FirebasePushClientTest {
 	void 많은_기기() {
 		List<String> ids = IntStream.range(0, 501).mapToObj(i -> i == 500 ? "gone-last" : "phone-" + i).toList();
 
-		PushResult result = client.send(ids, "제목", "본문");
+		PushResult result = client.send(ids, "제목", "본문", DATA);
 
 		assertThat(result).isEqualTo(new PushResult(500, List.of("gone-last"), List.of()));
 		assertThat(requests).hasSize(501);
