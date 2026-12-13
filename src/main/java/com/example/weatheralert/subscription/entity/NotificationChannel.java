@@ -4,13 +4,13 @@ import java.util.Arrays;
 import java.util.List;
 import lombok.Getter;
 
-/** 알림 채널. PUSH는 Phase 8(FCM)에서 구현하기 전까지 선택할 수 없다. */
+/** 알림 채널. PUSH는 회원이 앱에서 등록한 모든 기기로 보낸다 (FCM). */
 @Getter
 public enum NotificationChannel {
 
 	LOG("로그 (개발용)", true),
 	EMAIL("이메일", true),
-	PUSH("앱 푸시 (준비 중)", false);
+	PUSH("앱 푸시", true);
 
 	private final String label;
 	private final boolean selectable;

@@ -13,7 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * prod처럼 Flyway 마이그레이션으로 스키마를 만들고, Hibernate validate로 엔티티와 맞는지 검사한다.
- * 엔티티에 필드를 추가했는데 마이그레이션(V3__...)을 안 만들면 이 테스트가 실패한다 → prod 시작 실패를 미리 잡는다.
+ * 엔티티에 필드를 추가했는데 마이그레이션(V4__...)을 안 만들면 이 테스트가 실패한다 → prod 시작 실패를 미리 잡는다.
  *
  * <p>실제 MySQL이 아니라 H2(MySQL 모드)에서 실행한다. 실제 MySQL 확인은 docker-compose로 한다 (README).
  */
@@ -40,7 +40,7 @@ class FlywayMigrationTest {
 		List<String> versions = jdbcTemplate.queryForList(
 			"select \"version\" from \"flyway_schema_history\" where \"success\" = true and \"version\" is not null"
 				+ " order by \"installed_rank\"", String.class);
-		assertThat(versions).containsExactly("1", "2");
+		assertThat(versions).containsExactly("1", "2", "3");
 	}
 
 	@Test

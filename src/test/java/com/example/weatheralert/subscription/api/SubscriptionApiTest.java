@@ -126,7 +126,7 @@ class SubscriptionApiTest {
 	}
 
 	@Test
-	@DisplayName("웹과 같은 규칙: 중복 409(기존 id 포함), 미인증 EMAIL 403, PUSH 400, 없는 지역 404")
+	@DisplayName("웹과 같은 규칙: 중복 409(기존 id 포함), 미인증 EMAIL 403, PUSH 201, 없는 지역 404")
 	void 서비스_규칙() throws Exception {
 		Long existing = subscriptionService.create(myId, new SubscriptionCommand(1L, LocalTime.of(7, 0), 30, null,
 			null, NotificationChannel.LOG));
@@ -139,8 +139,8 @@ class SubscriptionApiTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
 		mockMvc.perform(bearer(json(post("/api/v1/subscriptions"), RAIN_07.replace("LOG", "PUSH")), token))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.code").value("CHANNEL_NOT_SUPPORTED"));
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.channel").value("PUSH"));
 		mockMvc.perform(bearer(json(post("/api/v1/subscriptions"), RAIN_07.replace("\"regionId\": 1", "\"regionId\": 999")),
 				token))
 			.andExpect(status().isNotFound())

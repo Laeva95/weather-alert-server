@@ -61,7 +61,7 @@
 3. **Entity를 컨트롤러 밖으로 내보내지 않는다.** 요청/응답은 record DTO 사용.
 4. **API 에러 응답은 `ProblemDetail`(RFC 9457)로 통일**한다. `@RestControllerAdvice`에서 처리. 앱에서 파싱하기 쉽게 `code` 필드를 추가한다.
 5. **현재 시각은 `Clock` 빈으로 주입**받는다. (`LocalDateTime.now()` 직접 호출 금지 → 스케줄러/기준시각 테스트 가능)
-6. **알림 발송은 인터페이스로 추상화**한다. `NotificationSender` 구현체: `LogNotificationSender`(local 기본), `EmailNotificationSender`, 나중에 `FcmNotificationSender`(앱 푸시).
+6. **알림 발송은 인터페이스로 추상화**한다. `NotificationSender` 구현체: `LogNotificationSender`(local 기본), `EmailNotificationSender`, `FcmNotificationSender`(앱 푸시. FCM 호출은 `PushClient` 인터페이스로 분리).
 7. 외부 API 클라이언트는 **인터페이스 + 구현체**로 만들어 테스트에서 쉽게 대체할 수 있게 한다.
 
 ### 패키지 구조
@@ -79,6 +79,7 @@ com.example.weatheralert
 ├── region            # 지역 + 위경도→격자 변환(GridConverter)
 ├── forecast          # 기상청 API 클라이언트, 예보 요약(ForecastService)
 ├── subscription      # 알림 구독(조건) CRUD
+├── device            # 푸시를 받을 기기(Firebase Installation ID) 등록/해제
 └── notification      # 스케줄러, 조건 판정, NotificationSender, 발송 이력
 ```
 
@@ -97,7 +98,8 @@ com.example.weatheralert
   - nx, ny는 `GridConverter`로 계산한 값을 쓰고, 테스트로 검증한다. (검증 기준: 서울시청 37.5665, 126.9780 → nx=60, ny=127)
 - **Subscription**: id, member, region, notifyTime(LocalTime), rainProbabilityThreshold(%, nullable), minTempBelow(nullable), maxTempAbove(nullable), channel(LOG/EMAIL/PUSH), enabled, lastSentDate
 - **NotificationHistory**: id, subscription, sentAt, channel, message, success, failReason
-- **DeviceToken** (Phase 8): id, member, token, platform(ANDROID/WEB), updatedAt
+- **Device** (Phase 8): id, member, installationId(unique, Firebase Installation ID), platform(ANDROID/WEB), updatedAt
+  - FCM 등록 토큰 방식은 지원 중단되어 쓰지 않는다. 발송도 `token`이 아니라 `fid`로 한다 (firebase-admin 9.10.0 이상)
 
 ---
 
@@ -123,7 +125,7 @@ com.example.weatheralert
 - H2 URL: `jdbc:h2:file:./data/weather-alert;MODE=MySQL` (재시작해도 데이터 유지). `./data/`는 `.gitignore`.
 - H2 콘솔(`/h2-console`)은 **local 프로파일에서만** 켠다. Security에서 해당 경로 허용 + frameOptions sameOrigin.
 - `ddl-auto`: local은 `update`. MySQL로 옮길 때 Flyway로 전환한다.
-- 시크릿은 환경변수로 주입: `KMA_SERVICE_KEY`, `JWT_SECRET`(Phase 6), `MAIL_USERNAME`/`MAIL_PASSWORD`(선택, 없으면 메일 대신 로그 출력)
+- 시크릿은 환경변수로 주입: `KMA_SERVICE_KEY`, `JWT_SECRET`(Phase 6), `MAIL_USERNAME`/`MAIL_PASSWORD`(선택, 없으면 메일 대신 로그 출력), `FIREBASE_CREDENTIALS_PATH`(선택, 서비스 계정 키 **파일 경로**. 없으면 PUSH만 실패로 기록)
 - 인증 링크 주소: `APP_BASE_URL`(기본 `http://localhost:8080`, 배포 시 실제 도메인)
   - IntelliJ에서는 Run Configuration의 Environment variables에 설정.
 - 서버 시간대: `Asia/Seoul` 고정 (`Clock` 빈, `@Scheduled(zone = "Asia/Seoul")`).
@@ -138,6 +140,6 @@ com.example.weatheralert
 - API 응답 필드명은 camelCase, 날짜는 ISO-8601 문자열.
 - 페이징 응답은 Spring `Page`를 그대로 노출하지 않고 전용 DTO(`content`, `page`, `size`, `totalElements`, `hasNext`)로 감싼다.
 - Swagger(`/swagger-ui.html`)에 JWT 인증을 붙여서, 앱 개발할 때 API 명세로 그대로 사용한다.
-- 알림 채널 `PUSH`는 Phase 8에서 FCM으로 구현한다. 그 전까지는 enum에만 두고 선택 불가 처리.
-  - PUSH는 **안드로이드 앱 + 웹 브라우저(FCM 웹 푸시)** 둘 다 대상이다. 회원의 ANDROID/WEB 토큰 모두에 발송한다. (Phase 8-2)
+- 알림 채널 `PUSH`는 FCM으로 보낸다. 서비스 계정 키가 없어도 LOG로 대체하지 않고 실패로 기록한다 (안 온 알림이 성공으로 보이지 않게).
+  - PUSH는 **안드로이드 앱 + 웹 브라우저(FCM 웹 푸시)** 둘 다 대상이다. 회원의 ANDROID/WEB 기기 모두에 발송한다. (Phase 8-2)
 - 안드로이드 에뮬레이터에서 로컬 서버 주소는 `http://10.0.2.2:8080`.

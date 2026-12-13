@@ -120,11 +120,14 @@ class SubscriptionServiceTest {
 		}
 
 		@Test
-		@DisplayName("PUSH 채널은 아직 선택할 수 없다")
-		void PUSH_불가() {
+		@DisplayName("PUSH 채널도 선택할 수 있고, 중복 검사는 채널별로 똑같이 적용된다")
+		void PUSH_채널() {
+			subscriptionService.create(me, command(SEOUL, "07:00", 60, null, null, NotificationChannel.LOG));
+			subscriptionService.create(me, command(SEOUL, "07:00", 60, null, null, NotificationChannel.PUSH));
+
 			assertErrorCode(() -> subscriptionService.create(me,
-				command(SEOUL, "07:00", 60, null, null, NotificationChannel.PUSH)),
-				ErrorCode.CHANNEL_NOT_SUPPORTED);
+				command(SEOUL, "07:00", 30, null, null, NotificationChannel.PUSH)),
+				ErrorCode.DUPLICATE_SUBSCRIPTION);
 		}
 
 		@Test

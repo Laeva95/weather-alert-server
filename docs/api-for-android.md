@@ -47,6 +47,8 @@ API 호출: Authorization: Bearer {accessToken}
 | PATCH | `/api/v1/subscriptions/{id}/enabled` | Bearer | 켜기/끄기 | 200 |
 | DELETE | `/api/v1/subscriptions/{id}` | Bearer | 삭제 | 204 |
 | GET | `/api/v1/notifications?page=0&size=20` | Bearer | 발송 이력 (최신순, size 최대 50, 최근 30일만 보관) | 200 페이지 |
+| POST | `/api/v1/devices` | Bearer | 푸시를 받을 기기 등록/갱신 | 204 |
+| DELETE | `/api/v1/devices/{installationId}` | Bearer | 기기 해제 (내 기기만, 없어도 204) | 204 |
 
 ## 3. 요청/응답 예시
 
@@ -97,7 +99,7 @@ Authorization: Bearer eyJ...
 - channel
   - `LOG`: 개발용
   - `EMAIL`: 이메일 인증한 회원만
-  - `PUSH`: Phase 8 전까지 선택 불가
+  - `PUSH`: 회원이 등록한 모든 기기로 앱 푸시. 등록된 기기가 없어도 선택할 수 있지만, 발송은 실패로 기록됩니다 (아래 "푸시 기기 등록")
 - 같은 회원·지역·시각·채널은 하나만 둘 수 있습니다. 같은 시각의 여러 지역 알림은 한 통으로 묶여 발송됩니다.
 - PUT은 모든 값을 보냅니다. 보내지 않은 조건은 지워집니다.
 
@@ -117,6 +119,33 @@ PATCH /api/v1/subscriptions/5/enabled
   "page": 0, "size": 20, "totalElements": 1, "hasNext": false }
 ```
 
+### 푸시 기기 등록 / 해제
+```http
+POST /api/v1/devices
+Authorization: Bearer eyJ...
+{ "installationId": "cH4nG3-m3_FID0123456789", "platform": "ANDROID" }
+
+DELETE /api/v1/devices/cH4nG3-m3_FID0123456789
+Authorization: Bearer eyJ...
+```
+- `installationId`는 **Firebase Installation ID(FID)** 입니다 (200자 이하). 지원이 중단된 FCM 등록 토큰을 보내면 발송되지 않습니다.
+- `platform`: `ANDROID` / `WEB`(웹 푸시용, 아직 사용하지 않음)
+- 보내는 때: **로그인 직후**, FCM이 새 ID를 알려 줄 때, 로그인한 상태로 **앱을 시작할 때**. 같은 값을 다시 보내면 갱신만 하므로 여러 번 보내도 됩니다.
+- 다른 회원이 쓰던 기기였다면 지금 회원의 기기로 바뀝니다.
+- 로그아웃할 때는 **토큰을 지우기 전에** DELETE를 먼저 부릅니다. (부르지 않으면 로그아웃한 뒤에도 푸시가 옵니다)
+- 앱을 지운 기기는 다음 발송 때 서버가 알아서 삭제합니다.
+
+### 서버가 보내는 푸시
+| 항목 | 값 |
+|---|---|
+| 종류 | 알림 메시지(`notification`의 `title`, `body`). `data`는 없음 |
+| 안드로이드 알림 채널 id | `weather_alert` |
+| 우선순위 | `high` |
+
+- 앱은 시작할 때 id가 `weather_alert`인 `NotificationChannel`을 만들어 두어야 합니다. Android 13 이상은 `POST_NOTIFICATIONS` 권한도 필요합니다.
+- 앱이 **백그라운드**면 시스템이 알림을 자동으로 표시하고, **화면에 떠 있으면** `onMessageReceived`로 전달되므로 앱이 직접 표시해야 합니다.
+- 한 대라도 전달을 접수하면 발송 이력은 성공입니다. 실패하면 `failReason`에 사용자에게 보여 줄 수 있는 이유가 들어갑니다.
+
 ## 4. 오류 응답 (ProblemDetail, RFC 9457)
 
 ```json
@@ -135,7 +164,7 @@ PATCH /api/v1/subscriptions/5/enabled
 | HTTP | code | 언제 / 앱에서 할 일 |
 |---|---|---|
 | 400 | INVALID_INPUT | 입력값 오류. `errors`를 입력칸 아래에 표시 |
-| 400 | CHANNEL_NOT_SUPPORTED | 선택할 수 없는 채널 (PUSH) |
+| 400 | CHANNEL_NOT_SUPPORTED | 선택할 수 없는 채널 (지금은 해당 없음) |
 | 400 | SUBSCRIPTION_CONDITION_REQUIRED | 조건 없음 |
 | 401 | UNAUTHORIZED | 토큰 없음 → 로그인 화면 |
 | 401 | TOKEN_EXPIRED | Access Token 만료 → refresh 후 재시도 |

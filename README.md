@@ -1,7 +1,7 @@
 # weather-alert (날씨 기반 알림 서비스)
 
 지역과 조건(강수확률, 최저/최고기온)을 등록하면, 정해진 시각에 기상청 단기예보를 확인해서
-조건에 맞을 때 알림(로그/이메일)을 보내 주는 서비스입니다.
+조건에 맞을 때 알림(이메일/앱 푸시/로그)을 보내 주는 서비스입니다.
 웹 화면(Thymeleaf)과 안드로이드 앱용 REST API(`/api/v1/**`, JWT)를 같은 서버에서 제공합니다.
 
 > 학습용 프로젝트입니다. 단계별 진행 기록은 [PROMPTS.md](PROMPTS.md), 개발 규칙은 [CLAUDE.md](CLAUDE.md)에 있습니다.
@@ -10,7 +10,7 @@
 
 - 회원가입/로그인 (웹: 세션, 앱: JWT Access + Refresh Token), 이메일 인증
 - 지역별 예보 조회 (기상청 API, 같은 격자·발표시각은 캐시)
-- 알림 구독 CRUD: 알림 시각, 강수확률 이상 / 최저기온 이하 / 최고기온 이상, 채널(LOG/EMAIL)
+- 알림 구독 CRUD: 알림 시각, 강수확률 이상 / 최저기온 이하 / 최고기온 이상, 채널(LOG/EMAIL/PUSH)
 - 매분 스케줄러가 조건을 판정해 발송, 발송 이력 (최근 30일 보관)
 - API 호출 횟수 제한(토큰 버킷), ProblemDetail(RFC 9457) 오류 응답, Swagger 문서(local)
 
@@ -38,7 +38,7 @@ flowchart LR
     Service --> DB[(H2 / MySQL)]
     Service --> KMA[기상청 단기예보 API]
     Scheduler[NotificationScheduler<br/>매분] --> Service
-    Service --> Sender[NotificationSender<br/>LOG / EMAIL / PUSH 예정]
+    Service --> Sender[NotificationSender<br/>LOG / EMAIL / PUSH]
 ```
 
 ```
@@ -48,6 +48,7 @@ com.example.weatheralert
 ├── region        # 지역 + 위경도→격자 변환
 ├── forecast      # 기상청 클라이언트, 예보 요약
 ├── subscription  # 알림 구독 CRUD
+├── device        # 푸시를 받을 기기 등록/해제
 └── notification  # 스케줄러, 조건 판정, 발송, 이력
 ```
 
@@ -102,6 +103,7 @@ docker compose up -d --build
 | `KMA_SERVICE_KEY` | 예보를 쓰려면 | 공공데이터포털 기상청 단기예보 **Decoding** 키 |
 | `JWT_SECRET` | prod 필수 | Base64, 32바이트 이상. local에서 없으면 임시 키(재시작 시 로그인 풀림) |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | 선택 | Gmail 주소와 앱 비밀번호. 없으면 메일 대신 로그 출력 |
+| `FIREBASE_CREDENTIALS_PATH` | 선택 | Firebase 서비스 계정 키(JSON) **파일 경로**. 없으면 앱 푸시만 실패로 기록 |
 | `APP_BASE_URL` | 배포 시 | 인증 메일 링크 주소 (기본 `http://localhost:8080`) |
 | `SPRING_PROFILES_ACTIVE` | | `local`(기본) / `prod` (Docker 이미지 기본값 prod) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` | prod | 기본 `localhost`, `3306`, `weather_alert`, `weather` |

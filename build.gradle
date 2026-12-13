@@ -36,6 +36,8 @@ dependencies {
 	implementation libs.caffeine
 	// 메일 발송 (JavaMailSender). MAIL_USERNAME/MAIL_PASSWORD가 있을 때만 EmailNotificationSender가 켜진다
 	implementation libs.spring.boot.starter.mail
+	// 앱 푸시(FCM) 발송: Google 공식 서버 라이브러리 (서비스 계정 인증, FCM HTTP v1 호출을 대신 처리)
+	implementation libs.firebase.admin
 	// JWT 발급/검증: Spring Security 공식 리소스 서버(Nimbus JOSE). Boot가 버전을 관리하고 BearerToken 필터를 그대로 쓸 수 있다
 	implementation libs.spring.boot.starter.security.oauth2.resource.server
 	// API 문서(Swagger UI). Boot 4는 springdoc 3.x만 동작

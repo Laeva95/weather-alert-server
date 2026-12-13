@@ -128,12 +128,13 @@ class SubscriptionWebControllerTest {
 	}
 
 	@Test
-	@DisplayName("등록 화면: PUSH 채널은 비활성(disabled)으로 표시")
+	@DisplayName("등록 화면: PUSH는 선택할 수 있고, 이메일 미인증 회원의 EMAIL은 비활성(disabled)")
 	void 등록화면() throws Exception {
 		mockMvc.perform(get("/subscriptions/new").with(user(me)))
 			.andExpect(status().isOk())
-			.andExpect(content().string(containsString("앱 푸시 (준비 중)")))
-			.andExpect(content().string(matchesPattern("(?s).*value=\"PUSH\"\\s+disabled=\"disabled\".*")));
+			.andExpect(content().string(containsString("앱 푸시")))
+			.andExpect(content().string(matchesPattern("(?s).*value=\"EMAIL\"\\s+disabled=\"disabled\".*")))
+			.andExpect(content().string(not(matchesPattern("(?s).*value=\"PUSH\"\\s+disabled=.*"))));
 	}
 
 	@Test
@@ -172,12 +173,12 @@ class SubscriptionWebControllerTest {
 	}
 
 	@Test
-	@DisplayName("disabled를 우회해 PUSH를 보내도 채널 칸에 오류 (서버에서 한 번 더 검증)")
-	void PUSH_우회() throws Exception {
+	@DisplayName("웹 화면에서도 PUSH 채널로 등록할 수 있다")
+	void PUSH_등록() throws Exception {
 		mockMvc.perform(validForm("/subscriptions", "channel", "PUSH"))
-			.andExpect(status().isOk())
-			.andExpect(model().attributeHasFieldErrorCode("subscriptionForm", "channel", "CHANNEL_NOT_SUPPORTED"));
-		assertThat(subscriptionRepository.count()).isZero();
+			.andExpect(redirectedUrl("/subscriptions"));
+		assertThat(subscriptionRepository.findAll()).singleElement()
+			.satisfies(s -> assertThat(s.getChannel()).isEqualTo(NotificationChannel.PUSH));
 	}
 
 	@Test

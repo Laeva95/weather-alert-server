@@ -6,6 +6,7 @@ import com.example.weatheralert.notification.dto.AlertDecision;
 import com.example.weatheralert.notification.dto.DueTarget;
 import com.example.weatheralert.notification.dto.NotificationMessage;
 import com.example.weatheralert.notification.sender.NotificationDispatcher;
+import com.example.weatheralert.notification.sender.NotificationSendException;
 import com.example.weatheralert.subscription.entity.NotificationChannel;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -213,7 +214,8 @@ public class NotificationService {
 	 */
 	private SendResult send(List<Matched> bundle, String title, String body, LocalDateTime now, boolean test) {
 		DueTarget first = bundle.getFirst().target();
-		NotificationMessage message = new NotificationMessage(first.email(), first.nickname(), title, body);
+		NotificationMessage message = new NotificationMessage(first.memberId(), first.email(), first.nickname(), title,
+			body);
 		NotificationChannel used;
 		String failReason = null;
 		if (first.channel() == NotificationChannel.EMAIL && !first.emailVerified()) {
@@ -225,7 +227,9 @@ public class NotificationService {
 				used = dispatcher.dispatch(first.channel(), message);
 			} catch (RuntimeException e) {
 				used = first.channel();
-				failReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+				// NotificationSendException은 사용자용 문장이므로 그대로, 그 외(메일 오류 등)는 원인을 알 수 있게 종류도 함께
+				failReason = e instanceof NotificationSendException ? e.getMessage()
+					: e.getClass().getSimpleName() + ": " + e.getMessage();
 				log.warn("[알림] 구독 {} 발송 실패: {}",
 					bundle.stream().map(m -> m.target().subscriptionId()).toList(), failReason);
 			}

@@ -43,3 +43,7 @@ src/main/resources/application-local.yml
 src/main/resources/application-local-secret*.yml
 *.env
 .env
+# Firebase 서비스 계정 키 (푸시 발송 권한이 있는 비밀 키)
+secrets/
+*service-account*.json
+*firebase-adminsdk*.json

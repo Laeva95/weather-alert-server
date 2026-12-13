@@ -48,6 +48,11 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       APP_BASE_URL: https://${DOMAIN:?DOMAIN을 .env에 넣어 주세요}
+      # Firebase 서비스 계정 키. 아래 volumes로 연결한 폴더 안의 파일. 파일이 없어도 서버는 켜지고 PUSH만 실패로 기록된다
+      FIREBASE_CREDENTIALS_PATH: /run/firebase/firebase-service-account.json
+    volumes:
+      # 파일이 아니라 "폴더"를 연결한다: 없는 파일을 연결하면 Docker가 그 이름의 폴더를 만들어 나중에 키를 올릴 수 없게 된다
+      - ./secrets:/run/firebase:ro
     # ports 없음: 외부에서 직접 접근하지 못하고 Caddy를 거쳐야 한다
     logging: *logging
 

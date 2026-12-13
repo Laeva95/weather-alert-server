@@ -117,8 +117,8 @@ docker compose logs caddy | grep -i certificate   # 인증서 발급 확인
 bash ~/weather-alert-server/deploy/update.sh
 ```
 
-- DB 스키마를 바꿨다면 `src/main/resources/db/migration/V3__설명.sql` 같은 **새 마이그레이션 파일**을 함께 커밋한다.
-  앱이 시작할 때 Flyway가 자동으로 적용한다. (이미 적용된 V1, V2 파일은 절대 고치지 않는다)
+- DB 스키마를 바꿨다면 `src/main/resources/db/migration/V4__설명.sql` 같은 **새 마이그레이션 파일**을 함께 커밋한다.
+  앱이 시작할 때 Flyway가 자동으로 적용한다. (이미 적용된 V1, V2, V3 파일은 절대 고치지 않는다)
 
 ## 7-1. 자동 배포 (GitHub Actions)
 
@@ -161,6 +161,41 @@ bash ~/weather-alert-server/deploy/update.sh
 
 > 저장소가 공개이면 Actions 로그도 공개된다. 로그에 시크릿이나 앱 로그를 출력하지 않는다.
 > 서버를 새로 만들면 `DEPLOY_KNOWN_HOSTS`도 다시 등록한다.
+
+## 7-2. 앱 푸시 키 올리기 (Firebase, Phase 8)
+
+푸시를 보내려면 Firebase **서비스 계정 키**(JSON)가 서버에 있어야 한다. 키가 없어도 서버는 정상으로 켜지고, 앱 푸시 알림만 실패로 기록된다.
+즉 코드를 먼저 배포하고 키를 나중에 올려도 된다.
+
+1. **서버에서** 폴더를 만든다. 이미 있으면 주인만 바꾼다. (먼저 배포했다면 Docker가 root 소유로 만들어 두었다)
+
+   ```bash
+   mkdir -p ~/weather-alert-server/deploy/secrets
+   sudo chown ubuntu:ubuntu ~/weather-alert-server/deploy/secrets
+   ```
+
+2. **내 PC에서** (PowerShell) 키를 올린다. 서버의 파일 이름은 `firebase-service-account.json` 그대로여야 한다.
+
+   ```powershell
+   scp -i C:\경로\ssh-key.key C:\dev\weather-alert\secrets\firebase-service-account.json ubuntu@<공인IP>:weather-alert-server/deploy/secrets/
+   ```
+
+3. **서버에서** 앱(컨테이너 안의 `app` 사용자)만 읽을 수 있게 하고 다시 시작한다.
+
+   ```bash
+   cd ~/weather-alert-server/deploy
+   sudo chown "$(docker compose exec -T app id -u)" secrets/firebase-service-account.json
+   sudo chmod 400 secrets/firebase-service-account.json
+   docker compose restart app
+   docker compose logs app | grep "푸시"
+   ```
+
+   마지막 줄에 `FCM 발송 준비 완료`가 나오면 성공이다. `읽지 못해`가 나오면 3번의 권한을, `파일이 없어`가 나오면 파일 이름과 위치를 확인한다.
+   나중에 키를 바꿀 때는 `sudo rm secrets/firebase-service-account.json`으로 옛 파일을 지우고 2번부터 다시 한다.
+
+- 키 내용을 화면에 출력하거나(`cat`) 채팅·이슈에 붙여넣지 않는다. 이 키가 있으면 누구나 내 앱 사용자에게 푸시를 보낼 수 있다.
+- `secrets/`는 `.gitignore`와 `.dockerignore`에 있어서 저장소와 이미지에 들어가지 않는다.
+- 키가 샜다면 Google Cloud 콘솔 → IAM → 서비스 계정 → 키에서 **삭제**하고 새로 만들어 다시 올린다.
 
 ## 8. 백업 (MySQL)
 

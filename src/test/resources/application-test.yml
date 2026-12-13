@@ -27,3 +27,7 @@ rate-limit:
 # 정리 스케줄러는 테스트 중에 돌지 않게 (정리 로직은 DataCleanupServiceTest에서 직접 호출)
 cleanup:
   enabled: false
+
+# PC에 FIREBASE_CREDENTIALS_PATH가 설정돼 있어도 테스트는 실제 FCM을 쓰지 않는다
+firebase:
+  credentials-path: ""

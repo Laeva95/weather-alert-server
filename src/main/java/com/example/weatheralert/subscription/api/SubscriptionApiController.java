@@ -52,7 +52,7 @@ public class SubscriptionApiController {
 	@Operation(summary = "알림 등록",
 		description = "조건(강수확률/최저기온/최고기온)은 하나 이상, 하나라도 맞으면 발송. "
 			+ "같은 지역·시각·채널이 이미 있으면 409(DUPLICATE_SUBSCRIPTION, existingSubscriptionId 포함). "
-			+ "EMAIL은 이메일 인증 회원만(403 EMAIL_NOT_VERIFIED), PUSH는 아직 불가(400 CHANNEL_NOT_SUPPORTED).")
+			+ "EMAIL은 이메일 인증 회원만(403 EMAIL_NOT_VERIFIED). PUSH는 기기 등록(POST /api/v1/devices)이 필요하다.")
 	@PostMapping
 	public ResponseEntity<SubscriptionResponse> create(
 		@Parameter(hidden = true) @AuthenticationPrincipal MemberUserDetails me,
