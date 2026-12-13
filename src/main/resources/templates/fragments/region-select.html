@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  지역 선택을 "시도 → 시군구" 두 단계로 나눈다. 시도별 optgroup으로 묶인 select#regionId 앞에 시도 select를 끼워 넣는다.
+  서버로 보내는 값은 그대로 regionId 하나다. JS가 꺼져 있으면 시도별로 묶인 목록 하나로 동작한다.
+  이 스크립트는 #regionId의 change를 듣는 다른 코드보다 먼저 넣어야 한다.
+-->
+<script th:fragment="script">
+    (function () {
+        const region = document.getElementById('regionId');
+        const placeholder = region.querySelector('option[value=""]');
+        const groups = new Map([...region.querySelectorAll('optgroup')].map(g => [g.label, [...g.children]]));
+        const selected = region.value;
+
+        const sido = document.createElement('select');
+        sido.id = 'sido';
+        sido.className = 'form-select';
+        sido.setAttribute('aria-label', '시도');
+        sido.add(new Option('시도', ''));
+        groups.forEach((options, name) => {
+            sido.add(new Option(name, name));
+            if (selected && options.some(o => o.value === selected)) sido.value = name;
+        });
+        region.setAttribute('aria-label', '시군구');
+        placeholder.textContent = '시군구';
+        region.before(sido);
+
+        function showSigungu(value) {
+            const options = groups.get(sido.value) || [];
+            region.replaceChildren(placeholder, ...options);
+            region.disabled = options.length === 0;
+            // 세종처럼 하나뿐이면 바로 고른다
+            region.value = options.length === 1 ? options[0].value : value;
+        }
+
+        showSigungu(selected);
+        sido.addEventListener('change', () => {
+            showSigungu('');
+            region.dispatchEvent(new Event('change'));
+        });
+    })();
+</script>
+</body>
+</html>

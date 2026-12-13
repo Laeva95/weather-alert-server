@@ -114,7 +114,7 @@ public class SubscriptionWebController {
 	private String formView(MemberUserDetails loginMember, Model model, Long subscriptionId) {
 		// 이메일 인증 여부는 세션 값이 아니라 DB에서 (인증 직후에도 바로 반영되도록)
 		model.addAttribute("emailVerified", memberService.getMember(loginMember.getId()).emailVerified());
-		model.addAttribute("regions", regionService.findAll());
+		model.addAttribute("regionsBySido", regionService.findAllBySido());
 		model.addAttribute("channels", NotificationChannel.values());
 		model.addAttribute("subscriptionId", subscriptionId);
 		return FORM_VIEW;

@@ -117,8 +117,8 @@ docker compose logs caddy | grep -i certificate   # 인증서 발급 확인
 bash ~/weather-alert-server/deploy/update.sh
 ```
 
-- DB 스키마를 바꿨다면 `src/main/resources/db/migration/V4__설명.sql` 같은 **새 마이그레이션 파일**을 함께 커밋한다.
-  앱이 시작할 때 Flyway가 자동으로 적용한다. (이미 적용된 V1, V2, V3 파일은 절대 고치지 않는다)
+- DB 스키마를 바꿨다면 `src/main/resources/db/migration/V5__설명.sql` 같은 **새 마이그레이션 파일**을 함께 커밋한다.
+  앱이 시작할 때 Flyway가 자동으로 적용한다. (이미 적용된 파일(V1~V4)은 절대 고치지 않는다)
 
 ## 7-1. 자동 배포 (GitHub Actions)
 

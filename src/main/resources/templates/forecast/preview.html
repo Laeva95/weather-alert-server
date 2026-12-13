@@ -14,12 +14,14 @@
             <form method="get" action="/forecast" class="mb-4">
                 <label for="regionId" class="form-label small text-secondary">지역</label>
                 <div class="input-group">
-                    <select id="regionId" name="regionId" class="form-select" onchange="this.form.submit()">
+                    <select id="regionId" name="regionId" class="form-select" autocomplete="off" onchange="if (this.value) this.form.submit()">
                         <option value="" th:selected="${selectedRegionId == null}">지역을 선택하세요</option>
-                        <option th:each="region : ${regions}"
-                                th:value="${region.id}"
-                                th:text="${region.fullName}"
-                                th:selected="${region.id == selectedRegionId}">서울특별시 종로구</option>
+                        <optgroup th:each="group : ${regionsBySido}" th:label="${group.key}">
+                            <option th:each="region : ${group.value}"
+                                    th:value="${region.id}"
+                                    th:text="${region.sigungu}"
+                                    th:selected="${region.id == selectedRegionId}">종로구</option>
+                        </optgroup>
                     </select>
                     <button type="submit" class="btn btn-primary">보기</button>
                 </div>
@@ -63,5 +65,6 @@
 <div th:replace="~{fragments/layout :: footer}"></div>
 
 <script th:replace="~{fragments/layout :: scripts}"></script>
+<script th:replace="~{fragments/region-select :: script}"></script>
 </body>
 </html>

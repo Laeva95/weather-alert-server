@@ -131,7 +131,7 @@ class ForecastApiControllerTest {
 		mockMvc.perform(get("/forecast").param("regionId", "1"))
 			.andExpect(status().isOk())
 			.andExpect(view().name("forecast/preview"))
-			.andExpect(model().attributeExists("forecast", "regions"))
+			.andExpect(model().attributeExists("forecast", "regionsBySido"))
 			.andExpect(content().string(containsString("서울특별시 종로구")))
 			.andExpect(content().string(containsString("-3.0℃")))
 			.andExpect(content().string(containsString("1mm 미만")));

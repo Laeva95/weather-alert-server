@@ -26,11 +26,15 @@
 
                         <div class="mb-3">
                             <label for="regionId" class="form-label">지역</label>
-                            <select class="form-select" th:field="*{regionId}" th:errorclass="is-invalid">
-                                <option value="">지역을 선택하세요</option>
-                                <option th:each="r : ${regions}" th:value="${r.id}" th:text="${r.fullName}">서울특별시 종로구</option>
-                            </select>
-                            <div class="invalid-feedback" th:errors="*{regionId}">지역 오류</div>
+                            <div class="input-group has-validation">
+                                <select class="form-select" th:field="*{regionId}" autocomplete="off" th:errorclass="is-invalid">
+                                    <option value="">지역을 선택하세요</option>
+                                    <optgroup th:each="group : ${regionsBySido}" th:label="${group.key}">
+                                        <option th:each="r : ${group.value}" th:value="${r.id}" th:text="${r.sigungu}">종로구</option>
+                                    </optgroup>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{regionId}">지역 오류</div>
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -102,6 +106,7 @@
 
 <div th:replace="~{fragments/layout :: footer}"></div>
 <script th:replace="~{fragments/layout :: scripts}"></script>
+<script th:replace="~{fragments/region-select :: script}"></script>
 <script th:inline="javascript">
     (function () {
         const select = document.getElementById('regionId');

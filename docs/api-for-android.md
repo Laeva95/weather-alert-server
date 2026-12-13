@@ -37,7 +37,7 @@ API 호출: Authorization: Bearer {accessToken}
 | POST | `/api/v1/auth/logout` | - | 로그아웃 | 204 |
 | GET | `/api/v1/members/me` | Bearer | 내 정보 | 200 회원 |
 | POST | `/api/v1/members/me/verification-email` | Bearer | 인증 메일 다시 보내기 (1분 간격) | 202 |
-| GET | `/api/v1/regions` | - | 지역 목록 | 200 |
+| GET | `/api/v1/regions` | - | 전국 시·군·구 256곳. 서울이 맨 앞, 나머지는 시도·시군구 가나다순 | 200 |
 | GET | `/api/v1/forecasts?regionId=1[&date=2026-12-11]` | - | 하루(0~23시) 전체 기준 예보. 지난 시간은 어젯밤 예보 값(관측값 아님). date를 빼면 오늘 (23:10 이후에는 내일, 응답의 `date`로 확인) | 200 |
 | GET | `/api/v1/forecasts/dates?regionId=1` | - | 하루 예보를 볼 수 있는 날짜 배열 (오늘부터 약 3~4일, 발표 시각마다 다름). 날짜 이동 버튼의 범위로 사용 | 200 |
 | GET | `/api/v1/subscriptions` | Bearer | 내 알림 목록 | 200 배열 |
@@ -80,6 +80,16 @@ POST /api/v1/auth/refresh
   "refreshToken": "q3J...",
   "refreshTokenExpiresAt": "2026-12-25T00:00:00Z" }
 ```
+
+### 지역 목록
+```json
+[ { "id": 2, "sido": "서울특별시", "sigungu": "강남구", "fullName": "서울특별시 강남구",
+    "latitude": 37.5172, "longitude": 127.0473, "nx": 61, "ny": 126 }, ... ]
+```
+- 256곳이라 목록 하나로 고르기에는 깁니다. `sido`로 묶어 **시도 → 시군구** 두 단계로 고르게 하는 것을 권장합니다.
+- 순서는 바뀔 수 있으니 저장은 항상 `id`로 하세요. `id`는 바뀌지 않지만 이름은 행정구역 개편으로 바뀔 수 있습니다. (예: 6번 `광주광역시 서구` → `전남광주통합특별시 서구`)
+- 화면에는 `fullName`을 쓰세요. 세종은 `sido`와 `sigungu`가 모두 `세종특별자치시`이고 `fullName`에는 한 번만 나옵니다.
+- 일반구가 있는 시는 구 단위로만 있습니다. (예: `수원시 장안구`)
 
 ### 알림 등록 / 수정
 ```http

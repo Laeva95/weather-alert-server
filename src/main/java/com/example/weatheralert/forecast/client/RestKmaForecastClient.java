@@ -65,7 +65,8 @@ public class RestKmaForecastClient implements KmaForecastClient {
 	}
 
 	@Override
-	@Cacheable(cacheNames = CACHE_NAME, key = "#nx + ':' + #ny + ':' + #base.baseDate() + ':' + #base.baseTime()")
+	@Cacheable(cacheNames = CACHE_NAME, key = "#nx + ':' + #ny + ':' + #base.baseDate() + ':' + #base.baseTime()",
+		unless = "#result.isEmpty()") // 빈 응답까지 3시간 동안 보관하지 않게
 	@Retryable(includes = KmaTransientException.class, maxRetries = 2,
 		delayString = "${kma.retry-delay-millis:500}")
 	public List<KmaForecastItem> getVillageForecast(int nx, int ny, BaseDateTime base) {

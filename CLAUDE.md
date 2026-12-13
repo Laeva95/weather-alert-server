@@ -94,8 +94,9 @@ com.example.weatheralert
   - EMAIL 채널은 이메일 인증을 마친 회원만 선택/발송 가능
 - **RefreshToken** (Phase 6): id, member, tokenHash(SHA-256), expiresAt, createdAt. 기기(로그인)마다 1행, 재발급 시 교체, 로그아웃 시 삭제
 - **Region**: id, sido, sigungu, latitude, longitude, nx, ny
-  - 초기 데이터는 `data.sql`로 주요 시군구 10개 정도 넣는다.
-  - nx, ny는 `GridConverter`로 계산한 값을 쓰고, 테스트로 검증한다. (검증 기준: 서울시청 37.5665, 126.9780 → nx=60, ny=127)
+  - 전국 시·군·구 256곳. 출처는 기상청 격자_위경도(2610) 엑셀이며, 값을 추측해서 만들지 않는다. id 1~10은 처음부터 있던 지역이라 id와 좌표를 바꾸지 않는다.
+  - local은 `data.sql`, prod는 Flyway(V2, V4). 지역을 바꾸면 **둘 다** 고친다 (`FlywayMigrationTest`가 비교한다).
+  - nx, ny는 엑셀 값을 쓰고, `GridConverter` 계산값과 비교하는 테스트로 검증한다. (검증 기준: 서울시청 37.5665, 126.9780 → nx=60, ny=127)
 - **Subscription**: id, member, region, notifyTime(LocalTime), rainProbabilityThreshold(%, nullable), minTempBelow(nullable), maxTempAbove(nullable), channel(LOG/EMAIL/PUSH), enabled, lastSentDate
 - **NotificationHistory**: id, subscription, sentAt, channel, message, success, failReason
 - **Device** (Phase 8): id, member, installationId(unique, Firebase Installation ID), platform(ANDROID/WEB), updatedAt

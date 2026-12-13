@@ -47,7 +47,7 @@ public class ForecastPreviewController {
 	@GetMapping("/forecast")
 	public String preview(@RequestParam(required = false) Long regionId,
 		@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Model model) {
-		model.addAttribute("regions", regionService.findAll());
+		model.addAttribute("regionsBySido", regionService.findAllBySido());
 		model.addAttribute("selectedRegionId", regionId);
 		if (regionId != null) {
 			addForecast(regionId, date, model);
